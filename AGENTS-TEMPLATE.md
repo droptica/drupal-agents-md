@@ -269,7 +269,7 @@ Naming: `[prefix]_[descriptive_name]` (e.g., `d_`, `custom_`) - prevents conflic
 
 ```php
 // 1. Enums instead of magic numbers
-enum EntityStatus: string {
+enum EntityStatus: int {
   case Draft = 0;
   case Published = 1;
 }
@@ -412,7 +412,7 @@ ddev composer update drupal/core-recommended --with-dependencies
 ddev composer update --security-only
 
 # Audit
-ddev drush role:perm:list
+ddev drush role:list                 # Roles with permissions
 ddev drush watchdog:show --severity=Error --count=100
 ```
 
@@ -526,7 +526,7 @@ THEME DISCOVERY FOR AI/LLM:
 3. find web/themes/custom/[theme] -name "*.twig" → templates
 4. grep "function.*_preprocess" [theme].theme → preprocess hooks
 5. ls components/ → SDC components
-6. ddev drush sdc:list → list all components
+6. ddev drush php:eval "print_r(array_keys(\Drupal::service('plugin.manager.sdc')->getDefinitions()));" → list all components
 
 Theme files: [theme].info.yml (definition), [theme].libraries.yml (assets), [theme].theme (hooks), templates/ (Twig), components/ (SDC)
 -->
@@ -606,7 +606,7 @@ slots: { content: { title: Content } }
 
 **Usage**: `{% include '[theme]:card' with { title: node.label, link: url } %}` or `{% embed %}` for slots
 
-**Commands**: `ddev drush sdc:list`, `ddev drush pm:enable sdc`
+**List all**: `ddev drush php:eval "print_r(array_keys(\Drupal::service('plugin.manager.sdc')->getDefinitions()));"`
 
 ### Troubleshooting
 
@@ -663,7 +663,7 @@ ddev exec vendor/bin/codecept run                                 # Codeception
 
 ### Permissions
 ```bash
-ddev drush role:perm:list [role]                                  # List
+ddev drush role:list                                              # Roles with permissions
 # PHP: user_role_grant_permissions($role_id, ['perm1']); drupal_flush_all_caches();
 ```
 
@@ -687,7 +687,7 @@ ddev drush sql:query "TRUNCATE cache_render;" && ddev drush cr   # Nuclear
 ### Database Issues
 ```bash
 ddev drush sql:cli                     # Check connection (SELECT 1;)
-ddev drush updb && ddev drush entity:updates   # Pending updates
+ddev drush updb && ddev drush php:eval "print_r(\Drupal::entityDefinitionUpdateManager()->getChangeSummary());"   # Pending updates (empty = OK)
 ddev mysql -e "REPAIR TABLE [name];"   # Repair table
 ```
 
@@ -703,7 +703,7 @@ ddev logs                              # View logs
 ```bash
 ddev composer why-not drupal/[module]  # Check deps
 ddev composer require drupal/[module] && ddev drush pm:enable [module]
-ddev drush updb && ddev drush entity:updates   # Schema issues
+ddev drush updb && ddev drush php:eval "print_r(\Drupal::entityDefinitionUpdateManager()->getChangeSummary());"   # Schema issues (empty = OK)
 ```
 
 ### Permissions
@@ -792,20 +792,12 @@ cat config/sync/node.type.article.yml
 
 ```bash
 # List all entity types
-ddev drush entity:info
+ddev drush php:eval "print_r(array_keys(\Drupal::entityTypeManager()->getDefinitions()));"
 
-# List bundles for entity type
-ddev drush entity:bundle-info node
-ddev drush entity:bundle-info paragraph
-ddev drush entity:bundle-info media
-ddev drush entity:bundle-info taxonomy_term
+# List bundles for entity type (node, paragraph, media, taxonomy_term)
+ddev drush php:eval "print_r(array_keys(\Drupal::service('entity_type.bundle.info')->getBundleInfo('node')));"
 
-# List fields for entity type and bundle
-ddev drush field:list node article
-ddev drush field:list paragraph text
-
-# Get field info
-ddev drush field:info node article field_image
+# Fields for entity type and bundle: see section 3
 
 # Export all config
 ddev drush config:export
@@ -813,8 +805,8 @@ ddev drush config:export
 # Get specific config
 ddev drush config:get node.type.article
 
-# List all config
-ddev drush config:list | grep node.type
+# List config by name prefix
+ddev drush php:eval "print_r(\Drupal::configFactory()->listAll('node.type'));"
 ```
 
 ### 3. PHP/DRUSH PHP:EVAL
@@ -873,9 +865,9 @@ echo json_encode(\$result, JSON_PRETTY_PRINT);
 ### RECOMMENDED WORKFLOW
 
 1. **First**: Check if `config/sync/` directory exists and list YAML files
-2. **Second**: Use `ddev drush entity:bundle-info [type]` for quick overview
-3. **Third**: Use `ddev drush field:list [type] [bundle]` for field details
-4. **Fourth**: Use `php:eval` for complex queries or full export
+2. **Second**: List entity types and bundles with the commands from section 2
+3. **Third**: List fields and field settings with the `php:eval` commands from section 3
+4. **Fourth**: Use the full JSON export from section 3 for complex cases
 
 -->
 
