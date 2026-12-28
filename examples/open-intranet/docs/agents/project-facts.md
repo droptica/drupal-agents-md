@@ -7,38 +7,39 @@
 | # | Checked | Found |
 |---|---|---|
 | 1 | Project name | droptica/openintranet |
-| 2 | Drupal, PHP and Drush version | Drupal 11.5, PHP 8.5, Drush 13.8 |
+| 2 | Drupal, PHP and Drush version | Drupal ~11.5.0 (composer.lock is not in Git), PHP 8.5, Drush ^13 |
 | 3 | Local environment | DDEV (intranet), project commands 4: phpcs, phpstan, phpunit, theme |
 | 4 | Web root | web |
 | 5 | Multisite | no |
 | 6 | Exported config | not in the code |
 | 7 | Languages | en |
-| 8 | Custom modules | 13: openintranet, openintranet_access, openintranet_ai_assistant, openintranet_core, openintranet_documents, openintranet_engagement, openintranet_forum, openintranet_forum_demo_content, openintranet_messenger, openintranet_notifications, openintranet_notifications_easy_email, openintranet_notifications_push_framework and 1 more |
-| 9 | Module prefix | openintranet_ |
-| 10 | Default theme | openintranet_theme (custom, base theme bootstrap_barrio) |
-| 11 | Custom themes | openintranet_theme |
-| 12 | Theme templates | 81 |
-| 13 | Theme suggestions | 1 |
-| 14 | Preprocess functions in themes | 6 |
-| 15 | Single Directory Components | openintranet_forum 9, openintranet_theme 3 |
-| 16 | Content types | 6: article, book, event, knowledge_base_page, page, webform |
-| 17 | Paragraph types | none |
-| 18 | Media types | 5: audio, document, image, remote_video, video |
-| 19 | Vocabularies | 3: department, office, tags |
-| 20 | Block types | 4: banner_block, basic, links_block, quick_action |
-| 21 | Custom entity types | 9: oi_group (content), oi_document (content), oi_folder (content), messenger_contact (content), notification_log (content), openintranet_notif_delivery (content), openintranet_notification (content), openintranet_notification_type (config), user_notification_settings (content) |
-| 22 | Fields | 60 on 20 bundles |
-| 23 | Roles | 11: administrator, anonymous, authenticated, content_editor, content_editor_basic_page, content_editor_event, content_editor_knowledge_base, content_editor_news_article, content_editor_oi_document, content_editor_webform, user_accounts_manager |
-| 24 | Workflows | none |
-| 25 | Commerce | none |
-| 26 | JSON:API and GraphQL | none |
-| 27 | AI modules | 5: ai (on), ai_agents (off, or its submodules only), ai_provider_amazeeio (off, or its submodules only), ai_provider_anthropic (off, or its submodules only), ai_provider_openai (on) |
-| 28 | Search | 3: search_api (on), search_api_solr (off, or its submodules only), search (core, on) |
-| 29 | Code that calls other systems | openintranet_notifications |
-| 30 | Quality tools | 3: PHPCS, PHPStan, PHPUnit |
-| 31 | Tests in custom code | 11: openintranet, openintranet_access, openintranet_ai_assistant, openintranet_core, openintranet_documents, openintranet_engagement, openintranet_forum, openintranet_notifications, openintranet_notifications_easy_email, openintranet_notifications_push_framework, openintranet_notifications_smsapi |
-| 32 | Patches | 7: drupal/core, drupal/ckeditor_media_resize, drupal/custom_book_block, drupal/iconify_field, drupal/votingapi, drupal/views_aggregator, drupal/views_organization_chart |
-| 33 | CI and deploy files | none |
+| 8 | Install profile | openintranet (custom) |
+| 9 | Custom modules | 12: openintranet_access, openintranet_ai_assistant, openintranet_core, openintranet_documents, openintranet_engagement, openintranet_forum, openintranet_forum_demo_content, openintranet_messenger, openintranet_notifications, openintranet_notifications_easy_email, openintranet_notifications_push_framework, openintranet_notifications_smsapi |
+| 10 | Module prefix | openintranet_ |
+| 11 | Default theme | openintranet_theme (custom, base theme bootstrap_barrio) |
+| 12 | Custom themes | openintranet_theme |
+| 13 | Theme templates | 81 |
+| 14 | Theme suggestions | 1 |
+| 15 | Preprocess functions in themes | 6 |
+| 16 | Single Directory Components | openintranet_forum 9, openintranet_theme 3 |
+| 17 | Content types | 6: article, book, event, knowledge_base_page, page, webform |
+| 18 | Paragraph types | none |
+| 19 | Media types | 5: audio, document, image, remote_video, video |
+| 20 | Vocabularies | 3: department, office, tags |
+| 21 | Block types | 4: banner_block, basic, links_block, quick_action |
+| 22 | Custom entity types | 9: oi_group (content), oi_document (content), oi_folder (content), messenger_contact (content), notification_log (content), openintranet_notif_delivery (content), openintranet_notification (content), openintranet_notification_type (config), user_notification_settings (content) |
+| 23 | Fields | 60 on 20 bundles |
+| 24 | Roles | 11: administrator, anonymous, authenticated, content_editor, content_editor_basic_page, content_editor_event, content_editor_knowledge_base, content_editor_news_article, content_editor_oi_document, content_editor_webform, user_accounts_manager |
+| 25 | Workflows | none |
+| 26 | Commerce | none |
+| 27 | JSON:API and GraphQL | none |
+| 28 | AI modules | 5: ai (on), ai_agents (off, or its submodules only), ai_provider_amazeeio (off, or its submodules only), ai_provider_anthropic (off, or its submodules only), ai_provider_openai (on) |
+| 29 | Search | 3: search_api (on), search_api_solr (off, or its submodules only), search (core, on) |
+| 30 | Code that calls other systems | openintranet_notifications |
+| 31 | Quality tools | 3: PHPCS, PHPStan, PHPUnit |
+| 32 | Tests | 11: openintranet, openintranet_access, openintranet_ai_assistant, openintranet_core, openintranet_documents, openintranet_engagement, openintranet_forum, openintranet_notifications, openintranet_notifications_easy_email, openintranet_notifications_push_framework, openintranet_notifications_smsapi |
+| 33 | Patches | 7: drupal/core, drupal/ckeditor_media_resize, drupal/custom_book_block, drupal/iconify_field, drupal/votingapi, drupal/views_aggregator, drupal/views_organization_chart |
+| 34 | CI and deploy files | none |
 
 ## Local environment
 
@@ -49,9 +50,9 @@
 
 ## Quality tools
 
-- PHPCS: 4.0, config: phpcs.xml
-- PHPStan: 2.4, config: phpstan.neon
-- PHPUnit: 11.5, config: none
+- PHPCS: installed, config: phpcs.xml
+- PHPStan: installed, config: phpstan.neon
+- PHPUnit: ^11.5, config: none
 - Playwright or Cypress config: none
 - Composer scripts: none
 - CI and deploy: none
@@ -96,23 +97,23 @@
 ## Custom code
 
 - web/profiles/openintranet: Open Intranet 1.9 profile. | core ^10 || ^11 | tests: Unit
-- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_access: Group-based access control for entities with hierarchical groups. | core ^10.3 || ^11 | tests: Kernel+Traits | THIS COPY IS IGNORED BY GIT | second copy in starter-modules/openintranet_core/modules/openintranet_access
-- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_ai_assistant: Chat assistant that answers questions from the intranet content the user may already see. | core ^11.1 | tests: Kernel+Unit | THIS COPY IS IGNORED BY GIT | second copy in starter-modules/openintranet_core/modules/openintranet_ai_assistant
-- web/modules/openintranet_custom_modules/openintranet_core: Core module for Open Intranet: admin menu structure, shared Views integration and book structure import. | core ^11 | tests: Kernel+Unit | THIS COPY IS IGNORED BY GIT | second copy in starter-modules/openintranet_core
-- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_documents: Hierarchical document management with folders | core ^10 || ^11 | tests: Functional | THIS COPY IS IGNORED BY GIT | second copy in starter-modules/openintranet_core/modules/openintranet_documents
-- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_engagement: Tracks and analyzes user engagement using RFV (Recency, Frequency, Value) scoring model. Provides executive reports, user segmentation, and adoption metrics. | core ^10.3 || ^11 | tests: Functional | THIS COPY IS IGNORED BY GIT | second copy in starter-modules/openintranet_core/modules/openintranet_engagement
-- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_forum: Modern forum/discussion board with social feed features, reactions, categories, and search. | core ^11.5 | tests: Browser+Functional+Kernel+Unit | 9 SDC | THIS COPY IS IGNORED BY GIT | second copy in starter-modules/openintranet_core/modules/openintranet_forum
-- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_forum/modules/openintranet_forum_demo_content: Provides demo content (categories, tags, posts, replies, reactions) for the Open Intranet Forum module. Optional — enable when you want sample forum data. | core ^10.3 || ^11 | no PHPUnit tests | THIS COPY IS IGNORED BY GIT | second copy in starter-modules/openintranet_core/modules/openintranet_forum/modules/openintranet_forum_demo_content
-- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_messenger: Multi-channel notification system for Drupal users and external contacts (deskless workers). Supports email, SMS, and extensible channel plugins. | core ^10.2 || ^11 | no PHPUnit tests | THIS COPY IS IGNORED BY GIT | second copy in starter-modules/openintranet_core/modules/openintranet_messenger
-- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_notifications: ECA-orchestrated multi-channel notification framework (notifications, deliveries, channels, policies). | core ^11 | tests: Browser+Functional+FunctionalJavascript+Kernel+Unit | THIS COPY IS IGNORED BY GIT | second copy in starter-modules/openintranet_core/modules/openintranet_notifications
-- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_notifications/modules/openintranet_notifications_easy_email: Adds an Easy Email notification channel that delivers via configured Easy Email templates. | core ^11 | tests: Kernel | THIS COPY IS IGNORED BY GIT | second copy in starter-modules/openintranet_core/modules/openintranet_notifications/modules/openintranet_notifications_easy_email
-- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_notifications/modules/openintranet_notifications_push_framework: Adds a push notification channel that delegates to Push Framework | core ^11 | tests: Kernel | THIS COPY IS IGNORED BY GIT | second copy in starter-modules/openintranet_core/modules/openintranet_notifications/modules/openintranet_notifications_push_framework
-- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_notifications/modules/openintranet_notifications_smsapi: Adds an SMS notification channel backed by the SMSAPI integration. | core ^11 | tests: Kernel | THIS COPY IS IGNORED BY GIT | second copy in starter-modules/openintranet_core/modules/openintranet_notifications/modules/openintranet_notifications_smsapi
-- web/themes/custom/openintranet_theme: SASS starter kit for a Bootstrap Barrio SubTheme. | core ^10 || ^11 | no PHPUnit tests | 3 SDC | npm scripts: test | THIS COPY IS IGNORED BY GIT | second copy in starter-theme/openintranet_theme
+- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_access: Group-based access control for entities with hierarchical groups. | core ^10.3 || ^11 | tests: Kernel+Traits | THIS COPY IS NOT IN GIT. EDIT THE SOURCE IN starter-modules/openintranet_core/modules/openintranet_access
+- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_ai_assistant: Chat assistant that answers questions from the intranet content the user may already see. | core ^11.1 | tests: Kernel+Unit | THIS COPY IS NOT IN GIT. EDIT THE SOURCE IN starter-modules/openintranet_core/modules/openintranet_ai_assistant
+- web/modules/openintranet_custom_modules/openintranet_core: Core module for Open Intranet: admin menu structure, shared Views integration and book structure import. | core ^11 | tests: Kernel+Unit | THIS COPY IS NOT IN GIT. EDIT THE SOURCE IN starter-modules/openintranet_core
+- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_documents: Hierarchical document management with folders | core ^10 || ^11 | tests: Functional | THIS COPY IS NOT IN GIT. EDIT THE SOURCE IN starter-modules/openintranet_core/modules/openintranet_documents
+- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_engagement: Tracks and analyzes user engagement using RFV (Recency, Frequency, Value) scoring model. Provides executive reports, user segmentation, and adoption metrics. | core ^10.3 || ^11 | tests: Functional | THIS COPY IS NOT IN GIT. EDIT THE SOURCE IN starter-modules/openintranet_core/modules/openintranet_engagement
+- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_forum: Modern forum/discussion board with social feed features, reactions, categories, and search. | core ^11.5 | tests: Browser+Functional+Kernel+Unit | 9 SDC | THIS COPY IS NOT IN GIT. EDIT THE SOURCE IN starter-modules/openintranet_core/modules/openintranet_forum
+- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_forum/modules/openintranet_forum_demo_content: Provides demo content (categories, tags, posts, replies, reactions) for the Open Intranet Forum module. Optional — enable when you want sample forum data. | core ^10.3 || ^11 | no PHPUnit tests | THIS COPY IS NOT IN GIT. EDIT THE SOURCE IN starter-modules/openintranet_core/modules/openintranet_forum/modules/openintranet_forum_demo_content
+- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_messenger: Multi-channel notification system for Drupal users and external contacts (deskless workers). Supports email, SMS, and extensible channel plugins. | core ^10.2 || ^11 | no PHPUnit tests | THIS COPY IS NOT IN GIT. EDIT THE SOURCE IN starter-modules/openintranet_core/modules/openintranet_messenger
+- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_notifications: ECA-orchestrated multi-channel notification framework (notifications, deliveries, channels, policies). | core ^11 | tests: Browser+Functional+FunctionalJavascript+Kernel+Unit | THIS COPY IS NOT IN GIT. EDIT THE SOURCE IN starter-modules/openintranet_core/modules/openintranet_notifications
+- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_notifications/modules/openintranet_notifications_easy_email: Adds an Easy Email notification channel that delivers via configured Easy Email templates. | core ^11 | tests: Kernel | THIS COPY IS NOT IN GIT. EDIT THE SOURCE IN starter-modules/openintranet_core/modules/openintranet_notifications/modules/openintranet_notifications_easy_email
+- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_notifications/modules/openintranet_notifications_push_framework: Adds a push notification channel that delegates to Push Framework | core ^11 | tests: Kernel | THIS COPY IS NOT IN GIT. EDIT THE SOURCE IN starter-modules/openintranet_core/modules/openintranet_notifications/modules/openintranet_notifications_push_framework
+- web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_notifications/modules/openintranet_notifications_smsapi: Adds an SMS notification channel backed by the SMSAPI integration. | core ^11 | tests: Kernel | THIS COPY IS NOT IN GIT. EDIT THE SOURCE IN starter-modules/openintranet_core/modules/openintranet_notifications/modules/openintranet_notifications_smsapi
+- web/themes/custom/openintranet_theme: SASS starter kit for a Bootstrap Barrio SubTheme. | core ^10 || ^11 | no PHPUnit tests | 3 SDC | npm scripts: test | THIS COPY IS NOT IN GIT. EDIT THE SOURCE IN starter-theme/openintranet_theme
 
 ## Custom code in detail
 
-- openintranet: hooks: form_install_configure_form_alter, install_tasks_alter | update hooks: post_update_fix_must_read_report_relationship, post_update_remove_dashboard_admin_alias
+- openintranet: hooks: form_install_configure_form_alter, install_tasks, install_tasks_alter | update hooks: post_update_fix_must_read_report_relationship, post_update_remove_dashboard_admin_alias
 - openintranet_access: entity types: oi_group (content) | hooks: entity_access, entity_predelete, install, node_access_records, node_grants, oi_group_insert, oi_group_predelete, schema, uninstall, user_predelete | plugins: OiAccessEntity: NodeAccessPlugin, OiAccessEntity: OiDocumentAccessPlugin, OiAccessEntity: OiFolderAccessPlugin | routes: /admin/openintranet/access/settings, /admin/openintranet/oi-groups/{oi_group}/members, /documents/document/{oi_document}/access, /documents/folder/{oi_folder}/access, /node/{node}/openintranet-access, /user/{user}/openintranet-access | permissions: administer oi_group, administer openintranet access, bypass openintranet access, manage group members, manage oi groups, set entity access, view oi groups
 - openintranet_ai_assistant: plugins: ConfigAction: SetAssistantRoles, ConfigAction: SetupAssistantProvider, tool Tool Document: FindDocuments, tool Tool Menu: FindPage, tool Tool Node: ListEvents, tool Tool Node: ListNews, tool Tool Node: LoadContent, tool Tool Node: SearchContent, tool Tool User: FindPeople | routes: /admin/config/ai/openintranet-assistant | permissions: administer openintranet assistant, use openintranet assistant
 - openintranet_core: hooks: entity_base_field_info_alter, entity_field_access, entity_view_alter, language_fallback_candidates_entity_view_alter, menu_links_discovered_alter, node_view_alter, views_data_alter | event subscribers: DirectoryTermRedirectSubscriber, RecentlyReadSubscriber | CLI commands: openintranet_core:import-book-structure | routes: /admin/openintranet | preprocess: preprocess_html, preprocess_page

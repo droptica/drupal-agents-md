@@ -6,7 +6,7 @@ Open Intranet: an open source intranet that companies install as a starting poin
 
 ## Stack
 
-- Drupal 11.5, PHP 8.5, Drush 13.8
+- Drupal ~11.5.0 (composer.lock is not in Git), PHP 8.5, Drush ^13
 - Local environment: DDEV. Run every PHP, Composer and site command through `ddev`
 - Web root: `web/`. Exported config: not in the code
 - Site CLI: `ddev drush`
@@ -15,24 +15,24 @@ Open Intranet: an open source intranet that companies install as a starting poin
 
 ```bash
 ddev start                # start the site
-ddev composer install     # after a pull that changes composer.lock
+ddev composer install     # composer.lock is not in Git, so versions differ per machine
 ddev drush user:login     # one-time login link
 ddev drush cache:rebuild  # after PHP, YAML, Twig or service changes
 ddev drush updatedb       # run the update hooks
 ddev phpcs                # Run Drupal phpcs on custom code (optional path args)
 ddev phpstan              # Run Drupal phpstan (level 2) on custom code (optional path args)
 ddev phpunit              # Run PHPUnit for custom code against a dedicated MariaDB database
-ddev theme                # project command
+ddev theme                # project command without a description, read it in .ddev/commands/ first
 ```
 
 ## Where things are
 
-- `web/modules/openintranet_custom_modules/` (ignored by Git, second copy in `starter-modules/`): `openintranet_core`
-- `web/modules/openintranet_custom_modules/openintranet_core/modules/` (ignored by Git, second copy in `starter-modules/openintranet_core/modules/`): `openintranet_access`, `openintranet_ai_assistant`, `openintranet_documents`, `openintranet_engagement`, `openintranet_forum`, `openintranet_messenger`, `openintranet_notifications`
-- `web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_forum/modules/` (ignored by Git, second copy in `starter-modules/openintranet_core/modules/openintranet_forum/modules/`): `openintranet_forum_demo_content`
-- `web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_notifications/modules/` (ignored by Git, second copy in `starter-modules/openintranet_core/modules/openintranet_notifications/modules/`): `openintranet_notifications_easy_email`, `openintranet_notifications_push_framework`, `openintranet_notifications_smsapi`
+- `web/modules/openintranet_custom_modules/` (not in Git, a copy that Drupal runs. Edit the source in `starter-modules/`): `openintranet_core`
+- `web/modules/openintranet_custom_modules/openintranet_core/modules/` (not in Git, a copy that Drupal runs. Edit the source in `starter-modules/openintranet_core/modules/`): `openintranet_access`, `openintranet_ai_assistant`, `openintranet_documents`, `openintranet_engagement`, `openintranet_forum`, `openintranet_messenger`, `openintranet_notifications`
+- `web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_forum/modules/` (not in Git, a copy that Drupal runs. Edit the source in `starter-modules/openintranet_core/modules/openintranet_forum/modules/`): `openintranet_forum_demo_content`
+- `web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_notifications/modules/` (not in Git, a copy that Drupal runs. Edit the source in `starter-modules/openintranet_core/modules/openintranet_notifications/modules/`): `openintranet_notifications_easy_email`, `openintranet_notifications_push_framework`, `openintranet_notifications_smsapi`
 - `web/profiles/`: `openintranet`
-- `web/themes/custom/` (ignored by Git, second copy in `starter-theme/`): `openintranet_theme`
+- `web/themes/custom/` (not in Git, a copy that Drupal runs. Edit the source in `starter-theme/`): `openintranet_theme`
 - Content types: article, book, event, knowledge_base_page, page, webform
 - Languages: en
 - Everything else the setup found, such as fields, hooks, routes, preprocess functions and components: `docs/agents/project-facts.md`
@@ -51,7 +51,6 @@ ddev drush site-install openintranet install_configure_form.enable_demo_content=
 
 ## Project rules
 
-- Edit project code in `starter-modules/` and `starter-theme/`. Git ignores the copies in `web/` that Drupal runs.
 - `recipes/` and the modules' `config/install` ship the config. There is no config directory.
 - After an edit in `starter-modules/`, copy it to the running site and rebuild the cache:
   `cp -R starter-modules/openintranet_core web/modules/openintranet_custom_modules/`

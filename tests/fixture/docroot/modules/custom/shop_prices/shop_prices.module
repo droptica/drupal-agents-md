@@ -4,3 +4,5 @@ function shop_prices_shop_price_insert($price) {}
 
 // function shop_prices_cron() {}
 function shop_prices_round($price) {}
+
+function shop_prices_file_download($uri) {}
