@@ -53,7 +53,7 @@ See both files for a real project, Open Intranet: [AGENTS.md](examples/open-intr
 
 The first version of this project was one template of 1,058 lines. An agent read all of it in every session, also to fix a typo.
 
-Claude Code recommends [under 200 lines](https://code.claude.com/docs/en/memory) per file. Research also warns against long files: [a study of context files](https://arxiv.org/abs/2602.11988) found that they raise the cost by more than 20% and in general do not help the agent solve more tasks. Overviews of the repository did not help. The authors see a use for them where a project works in its own, non-standard way.
+Claude Code recommends [under 200 lines](https://code.claude.com/docs/en/memory) per file. Research is critical of such files in general: [a study of context files](https://arxiv.org/abs/2602.11988) found that they raise the cost by more than 20% and in general do not help the agent solve more tasks. Overviews of the repository did not help. The authors see a use for them where a project works in its own, non-standard way.
 
 This tool writes a file too, so it follows that result:
 
