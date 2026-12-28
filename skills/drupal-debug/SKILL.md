@@ -10,6 +10,8 @@ The skill is one thing: get a command that goes red on this bug. With it the cau
 
 `<cli>` is the site CLI from `AGENTS.md`: `ddev drush` with Drush 13, `ddev dr` with Drush 15.
 
+On a multisite it includes the site, as `AGENTS.md` shows: `ddev drush --uri=SITE`. Find out first which site has the bug, and whether the same request works on another one.
+
 ## 1. Read the evidence that exists
 
 ```bash

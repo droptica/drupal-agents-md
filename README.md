@@ -7,7 +7,7 @@ This repository sets up a Drupal project for agents in two parts:
 1. **A short `AGENTS.md`, written from your project.** A setup skill reads your code and config, asks you only what it cannot find, and runs every command before it keeps it.
 2. **Six workflow skills.** They tell the agent how to change, debug, verify, configure, update and review a Drupal site. An agent loads a skill only when the task needs it.
 
-Works with Claude Code, Codex, Cursor and other tools that read [AGENTS.md](https://agents.md) and [Agent Skills](https://agentskills.io). Written for Drupal 11 and 12 on DDEV.
+Works with Claude Code, Codex, Cursor and other tools that read [AGENTS.md](https://agents.md) and [Agent Skills](https://agentskills.io). Written for Drupal 11 and 12 on DDEV with Drush, for one site or a multisite.
 
 ## Quick start
 
@@ -33,6 +33,14 @@ mkdir -p .claude && ln -s ../.agents/skills .claude/skills
 | Claude Code, Cursor | `/drupal-agents-setup` |
 | Codex | `$drupal-agents-setup` |
 | Any other | `Read .agents/skills/drupal-agents-setup/SKILL.md and follow it.` |
+
+Codex runs commands in a sandbox that blocks Docker, so `ddev` needs your approval. In the interactive mode, approve the commands when it asks. `codex exec` cannot ask you, so allow them first in `~/.codex/rules/default.rules`, and only if you accept that they run outside the sandbox:
+
+```python
+prefix_rule(pattern = ["ddev", ["drush", "dr", "exec"]], decision = "allow")
+```
+
+A command with a redirect such as `> file` does not match a rule. See [Codex rules](https://learn.chatgpt.com/docs/agent-configuration/rules).
 
 **3.** Answer its questions, read the two files it wrote, and commit them with the skills. Your whole team then works with the same setup.
 

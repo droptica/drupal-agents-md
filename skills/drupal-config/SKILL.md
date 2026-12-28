@@ -10,6 +10,8 @@ Two copies exist: the active config in the database and the exported files in Gi
 
 `<cli>` is the site CLI from `AGENTS.md`: `ddev drush` with Drush 13, `ddev dr` with Drush 15.
 
+On a multisite it includes the site, as `AGENTS.md` shows: `ddev drush --uri=SITE`. Each site has its own active config and usually its own directory, so repeat the steps per site. Before an export or import, print the site and the directory: `<cli> php:eval 'echo \Drupal::getContainer()->getParameter("site.path"), " ", \Drupal\Core\Site\Settings::get("config_sync_directory");'`. A wrong site name gives no error and writes over the files of another site.
+
 ## Before anything
 
 ```bash

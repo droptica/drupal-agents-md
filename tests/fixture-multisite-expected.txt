@@ -1,0 +1,13 @@
+- Site CLI: ddev dr --url=SITE. MULTISITE: an unknown SITE gives no error, the command runs on another site. Without --url it runs on the fallback, sites/default
+- WARNING: `dr --url` in core 12.0.1 does not select the site, every command runs on sites/default. Read references/multisite.md in this skill
+- Project DDEV commands: ddev build (Build one site)
+- DDEV hosts: brands.ddev.site, shop.brands.ddev.site, jobs.brands.ddev.site, blog.brands.ddev.site
+- blog: host blog.brands.ddev.site (from an array in sites.php, check it) | config config/blog (4 files) | profile standard | theme stark, admin same | default language en
+- default: FALLBACK for each host that no other site matches | sync path '../config/shop'
+- jobs: host not found, read sites.php | config config/jobs (4 files) | profile standard | theme stark, admin same | default language de
+- shop: host shop.brands.ddev.site | config config/shop + config/shop_common (8 files) | splits turned on in settings: shop_common | splits turned on under a condition, not counted here: development | splits whose folder does not exist: old | profile minimal | theme brand, admin gin | default language en
+- Content types on every site (1): page
+- Content types on shop (1): product
+- web/modules/custom/shared: core ^12 | on: every site | no PHPUnit tests
+- web/modules/custom/shop_prices: core ^12 | on: shop | no PHPUnit tests
+- web/modules/custom/unused: core ^12 | on: none | no PHPUnit tests

@@ -14,7 +14,7 @@ This repository ships agent skills and an `AGENTS.md` template for Drupal projec
 ## Check
 
 ```bash
-python3 tests/check.py      # structure, sizes, links, and discover.php on a fixture project
+python3 tests/check.py      # structure, sizes, links, and discover.php on two fixture projects
 ```
 
 It needs Python 3 and PHP.

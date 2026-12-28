@@ -3,8 +3,10 @@
 
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SETUP = ROOT / "skills/drupal-agents-setup"
@@ -67,6 +69,27 @@ check("Warning" not in result.stdout + result.stderr, "discover.php prints PHP w
 for fact in (ROOT / "tests/fixture-expected.txt").read_text(encoding="utf-8").splitlines():
     check(fact in result.stdout.splitlines(), f"discover.php does not print: {fact}")
 check("s3cret" not in result.stdout, "discover.php prints a secret from settings.php")
+
+with tempfile.TemporaryDirectory() as copy:
+    shutil.copytree(ROOT / "tests/fixture", copy, dirs_exist_ok=True)
+    subprocess.run(["git", "init", "-q", copy], check=True)
+    (pathlib.Path(copy) / ".gitignore").write_text("/docroot/themes/\n", encoding="utf-8")
+    output = subprocess.run(
+        ["php", str(SETUP / "scripts/discover.php"), copy], capture_output=True, text=True).stdout
+    for path, note in (("docroot/modules/custom/shop_prices", "NOT TRACKED BY GIT"),
+                       ("docroot/themes/custom/shop", "IGNORED BY GIT")):
+        check(any(line.startswith(f"- {path}:") and note in line for line in output.splitlines()),
+              f"discover.php does not say that {path} is {note}")
+check("base_field_override" not in result.stdout and "- config/sync:" not in result.stdout,
+      "discover.php lists a config file as custom code")
+
+multisite = subprocess.run(
+    ["php", str(SETUP / "scripts/discover.php"), str(ROOT / "tests/fixture-multisite")],
+    capture_output=True, text=True)
+check(multisite.returncode == 0 and "Warning" not in multisite.stdout + multisite.stderr,
+      f"discover.php failed on the multisite: {multisite.stderr}")
+for fact in (ROOT / "tests/fixture-multisite-expected.txt").read_text(encoding="utf-8").splitlines():
+    check(fact in multisite.stdout.splitlines(), f"discover.php does not print for the multisite: {fact}")
 
 for problem in problems:
     print(f"FAIL  {problem}")

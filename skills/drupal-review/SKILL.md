@@ -45,6 +45,7 @@ Run the PHPCS, PHPStan and PHPUnit commands from `AGENTS.md` on the changed file
 - Config in the diff belongs to the change. Look at `core.extension.yml`, deleted files and changed `uuid` values.
 - New config has a schema. A changed schema or default has an update hook for existing sites.
 - An update hook works on large tables and can run again after it stopped halfway.
+- On a multisite: shared code does not depend on a module that some site has off, and config that several sites need is in the directory of each one.
 - The change works in the time between the code deploy and the config import.
 
 **Fit**

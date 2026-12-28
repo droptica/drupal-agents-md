@@ -10,6 +10,8 @@ Work in thin slices. Each slice goes from the data to the page and ends in a che
 
 `<cli>` is the site CLI from `AGENTS.md`: `ddev drush` with Drush 13, `ddev dr` with Drush 15.
 
+On a multisite it includes the site, as `AGENTS.md` shows: `ddev drush --uri=SITE`. Ask or say which sites the change is for. Shared code runs on every site that has the module on.
+
 ## 1. Pin the goal
 
 Write one sentence: who can do what after this change. Add how you will see it on the site. When the request allows two readings that lead to different work, ask. Otherwise state your reading and continue.
