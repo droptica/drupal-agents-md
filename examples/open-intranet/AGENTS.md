@@ -12,13 +12,20 @@ Open Intranet: an open source intranet that companies install as a starting poin
 ## Commands
 
 ```bash
-ddev start
+./launch-intranet.sh -y                  # once per clone: creates .ddev/, copies the starter code, runs Composer
+ddev drush site-install openintranet install_configure_form.enable_demo_content=1 -y   # once: replaces the database
+ddev start                               # every other time
 ddev drush user:login --name=admin       # one-time login link
 ddev drush cache:rebuild                 # after PHP, YAML, Twig or service changes
 ddev phpcs PATH                          # project command, uses phpcs.xml
 ddev phpstan PATH                        # project command, level 2
 ddev phpunit PATH                        # project command, uses its own database
+ddev theme                               # npm packages of the theme, run it once before the next command
+ddev exec 'cd web/themes/custom/openintranet_theme && npx gulp styles'   # one CSS build
 ```
+
+- `.ddev/` is not in Git, so `ddev start` fails on a fresh clone. The launcher without `-y` asks whether to delete `.git` and the starter code. Answer no.
+- `ddev theme compile` builds and then keeps watching for changes. It does not end by itself.
 
 ## Where things are
 
