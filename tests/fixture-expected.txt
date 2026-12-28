@@ -1,0 +1,14 @@
+- Project: example/shop
+- Drupal core: 12.0.1
+- Site CLI: ddev dr
+- Web root: docroot
+- DDEV type and PHP: drupal12, PHP 8.5
+- Project DDEV commands: ddev check (Run all checks)
+- PHPUnit: 12.5.51, config: none
+- Exported config: config/sync (4 files)
+- Default theme: shop
+- Content types (2): page, product
+- docroot/modules/custom/shop_prices: Imports prices from the ERP. | core ^12 | tests: Kernel
+- docroot/themes/custom/shop: core ^12 | no PHPUnit tests | 1 SDC | npm scripts: build
+- Direct requirements (1): token
+- Patched packages: drupal/token

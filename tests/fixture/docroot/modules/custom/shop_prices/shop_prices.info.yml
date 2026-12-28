@@ -1,0 +1,4 @@
+name: 'Shop prices'
+type: module
+description: 'Imports prices from the ERP.' # nightly
+core_version_requirement: ^12
