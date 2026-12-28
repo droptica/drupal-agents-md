@@ -47,15 +47,21 @@ A command with a redirect such as `> file` does not match a rule. See [Codex rul
 
 **3.** Answer its questions, read the two files it wrote, and commit them. Your whole team then works with the same rules. You can delete the skill after that, or keep it to run the setup again after a major upgrade.
 
-See the result for a real project: [Open Intranet](examples/open-intranet/AGENTS.md).
+See both files for a real project, Open Intranet: [AGENTS.md](examples/open-intranet/AGENTS.md) and [docs/agents/site.md](examples/open-intranet/docs/agents/site.md).
 
 ## Why a short file
 
 The first version of this project was one template of 1,058 lines. An agent read all of it in every session, also to fix a typo.
 
-- Current guidance asks for less. Claude Code recommends [under 200 lines](https://code.claude.com/docs/en/memory) per file.
-- Research points the same way. [A study of context files](https://arxiv.org/abs/2602.11988) found about 20% higher cost and no significant gain from generated files. Its authors recommend only what the repository does not already say.
-- Models know general Drupal. They do not know your project, and they are often wrong about Drupal 12 and Drush 15. So the file holds facts and rules of your project, and commands that ran there.
+Claude Code recommends [under 200 lines](https://code.claude.com/docs/en/memory) per file. Research also warns against long files: [a study of context files](https://arxiv.org/abs/2602.11988) found that they raise the cost by more than 20% and in general do not help the agent solve more tasks. Overviews of the repository did not help. The authors see a use for them where a project works in its own, non-standard way.
+
+This tool writes a file too, so it follows that result:
+
+- **Rules from people.** The setup asks you for what the code does not show: how you deploy, what breaks often, what an agent must never do.
+- **Commands that ran.** Each command was run in your project first. Agents often get them wrong for Drupal 12 and Drush 15. When the site cannot run, the report says so.
+- **No overview.** What an agent sees with one look at the code or config stays out.
+
+We have not measured yet how much such a file helps on Drupal tasks. Read it before you commit it, and delete each line you would not miss.
 
 You can still use the template by hand: [AGENTS-TEMPLATE.md](AGENTS-TEMPLATE.md). The old template stays in the history at [`99a997b`](https://github.com/droptica/drupal-agents-md/blob/99a997b/AGENTS-TEMPLATE.md).
 
