@@ -81,6 +81,18 @@ with tempfile.TemporaryDirectory() as copy:
                        ("docroot/themes/custom/shop", "IGNORED BY GIT")):
         check(any(line.startswith(f"- {path}:") and note in line for line in output.splitlines()),
               f"discover.php does not say that {path} is {note}")
+with tempfile.TemporaryDirectory() as copy:
+    # Drupal runs a copy of the theme that is not in Git. The source is elsewhere.
+    shutil.copytree(ROOT / "tests/fixture", copy, dirs_exist_ok=True)
+    shutil.copytree(ROOT / "tests/fixture/docroot/themes/custom/shop", pathlib.Path(copy) / "starter-theme/shop")
+    subprocess.run(["git", "init", "-q", copy], check=True)
+    subprocess.run(["git", "-C", copy, "add", "starter-theme"], check=True)
+    subprocess.run(["php", str(SETUP / "scripts/discover.php"), "--write", copy], capture_output=True)
+    text = (pathlib.Path(copy) / "AGENTS.md").read_text(encoding="utf-8")
+    check("`docroot/themes/custom/shop/` (not in Git, a copy that Drupal runs. Edit the source in `starter-theme/shop/`)" in text,
+          "AGENTS.md does not point to the source of a copy that is not in Git")
+    check("composer.lock is not in Git" in text and "12.0.1" not in text,
+          "AGENTS.md holds a version from a composer.lock that is not in Git")
 check("base_field_override" not in result.stdout and "- config/sync:" not in result.stdout,
       "discover.php lists a config file as custom code")
 

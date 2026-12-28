@@ -51,13 +51,15 @@ A command with a redirect such as `> file` does not match a rule. See [Codex rul
 - After the checklist. You see every row and correct what is wrong.
 - Before it adds project rules. You get a numbered list and choose by number.
 
+In `claude -p` and `codex exec` nobody can answer. Add the word `unattended`, for example `codex exec '$drupal-agents-setup unattended'`. The setup then does not stop, adds no project rules, and gives you the numbered list in its final answer.
+
 **4.** Read the files it wrote, and commit them. Your whole team then works with the same rules. Keep the skill to update the facts later, or delete it.
 
 See the files for a real project, Open Intranet: [AGENTS.md](examples/open-intranet/AGENTS.md), [docs/agents/project-facts.md](examples/open-intranet/docs/agents/project-facts.md) and [docs/agents/site.md](examples/open-intranet/docs/agents/site.md).
 
 ## What it checks
 
-The same 33 rows for every project, in this order. A row without a result says "none", or "not known" with the reason.
+The same 34 rows for every project, in this order. A row without a result says "none", or "not known" with the reason.
 
 1. Project name
 2. Drupal, PHP and Drush version
@@ -66,32 +68,33 @@ The same 33 rows for every project, in this order. A row without a result says "
 5. Multisite
 6. Exported config
 7. Languages
-8. Custom modules
-9. Module prefix
-10. Default theme
-11. Custom themes
-12. Theme templates
-13. Theme suggestions
-14. Preprocess functions in themes
-15. Single Directory Components
-16. Content types
-17. Paragraph types
-18. Media types
-19. Vocabularies
-20. Block types
-21. Custom entity types
-22. Fields
-23. Roles
-24. Workflows
-25. Commerce
-26. JSON:API and GraphQL
-27. AI modules
-28. Search
-29. Code that calls other systems
-30. Quality tools
-31. Tests in custom code
-32. Patches
-33. CI and deploy files
+8. Install profile
+9. Custom modules
+10. Module prefix
+11. Default theme
+12. Custom themes
+13. Theme templates
+14. Theme suggestions
+15. Preprocess functions in themes
+16. Single Directory Components
+17. Content types
+18. Paragraph types
+19. Media types
+20. Vocabularies
+21. Block types
+22. Custom entity types
+23. Fields
+24. Roles
+25. Workflows
+26. Commerce
+27. JSON:API and GraphQL
+28. AI modules
+29. Search
+30. Code that calls other systems
+31. Quality tools
+32. Tests
+33. Patches
+34. CI and deploy files
 
 [discover.php](skills/drupal-agents-setup/scripts/discover.php) does this work. It does not use AI, and without options it only reads files. You can run it without an agent:
 
