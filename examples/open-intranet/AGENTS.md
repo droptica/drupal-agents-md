@@ -2,42 +2,57 @@
 
 Open Intranet: an open source intranet that companies install as a starting point and then own as their code.
 
+<!-- drupal-facts:start. Written by discover.php --write. Do not edit by hand. -->
+
 ## Stack
 
-- Drupal 11.5, PHP 8.5, Drush 13
+- Drupal 11.5, PHP 8.5, Drush 13.8
 - Local environment: DDEV. Run every PHP, Composer and site command through `ddev`
+- Web root: `web/`. Exported config: not in the code
 - Site CLI: `ddev drush`
-- Web root: `web/`. No exported config in Git: `recipes/` and the modules' `config/install` ship it
 
 ## Commands
 
 ```bash
-./launch-intranet.sh -y                  # once per clone: creates .ddev/, copies the starter code, runs Composer
-ddev drush site-install openintranet install_configure_form.enable_demo_content=1 -y   # once: replaces the database
-ddev start                               # every other time
-ddev drush user:login --name=admin       # one-time login link
-ddev drush cache:rebuild                 # after PHP, YAML, Twig or service changes
-ddev phpcs PATH                          # project command, uses phpcs.xml
-ddev phpstan PATH                        # project command, level 2
-ddev phpunit PATH                        # project command, uses its own database
-ddev theme                               # npm packages of the theme, run it once before the next command
-ddev exec 'cd web/themes/custom/openintranet_theme && npx gulp styles'   # one CSS build
+ddev start                # start the site
+ddev composer install     # after a pull that changes composer.lock
+ddev drush user:login     # one-time login link
+ddev drush cache:rebuild  # after PHP, YAML, Twig or service changes
+ddev drush updatedb       # run the update hooks
+ddev phpcs                # Run Drupal phpcs on custom code (optional path args)
+ddev phpstan              # Run Drupal phpstan (level 2) on custom code (optional path args)
+ddev phpunit              # Run PHPUnit for custom code against a dedicated MariaDB database
+ddev theme                # project command
 ```
-
-- `.ddev/` is not in Git, so `ddev start` fails on a fresh clone. The launcher without `-y` asks whether to delete `.git` and the starter code. Answer no.
-- `ddev theme compile` builds and then keeps watching for changes. It does not end by itself.
 
 ## Where things are
 
-- `starter-modules/openintranet_core/`: the source of all project modules. Edit here
-- `web/modules/openintranet_custom_modules/`: the copy that Drupal runs. Git ignores it
-- `starter-theme/openintranet_theme/`: the source of the theme, SCSS built with gulp. Its running copy is `web/themes/custom/openintranet_theme/`
-- `web/profiles/openintranet/`: the install profile
-- Submodules of `openintranet_core`: `openintranet_access` (group-based access to content), `openintranet_documents` (folders and files), `openintranet_notifications` (channels, policies, deliveries), `openintranet_messenger` (email and SMS to people without an account), `openintranet_engagement` (usage scores), `openintranet_forum`, `openintranet_ai_assistant`
-- Content model: `article` is news, `event`, `knowledge_base_page`, `page`, `book`, `webform`
+- `web/modules/openintranet_custom_modules/` (ignored by Git, second copy in `starter-modules/`): `openintranet_core`
+- `web/modules/openintranet_custom_modules/openintranet_core/modules/` (ignored by Git, second copy in `starter-modules/openintranet_core/modules/`): `openintranet_access`, `openintranet_ai_assistant`, `openintranet_documents`, `openintranet_engagement`, `openintranet_forum`, `openintranet_messenger`, `openintranet_notifications`
+- `web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_forum/modules/` (ignored by Git, second copy in `starter-modules/openintranet_core/modules/openintranet_forum/modules/`): `openintranet_forum_demo_content`
+- `web/modules/openintranet_custom_modules/openintranet_core/modules/openintranet_notifications/modules/` (ignored by Git, second copy in `starter-modules/openintranet_core/modules/openintranet_notifications/modules/`): `openintranet_notifications_easy_email`, `openintranet_notifications_push_framework`, `openintranet_notifications_smsapi`
+- `web/profiles/`: `openintranet`
+- `web/themes/custom/` (ignored by Git, second copy in `starter-theme/`): `openintranet_theme`
+- Content types: article, book, event, knowledge_base_page, page, webform
+- Languages: en
+- Everything else the setup found, such as fields, hooks, routes, preprocess functions and components: `docs/agents/project-facts.md`
+
+<!-- drupal-facts:end -->
+
+## First installation
+
+```bash
+./launch-intranet.sh -y   # once per clone: creates .ddev/, copies the starter code, runs Composer
+ddev drush site-install openintranet install_configure_form.enable_demo_content=1 -y   # once: replaces the database
+```
+
+- `.ddev/` is not in Git, so `ddev start` fails on a fresh clone. The launcher without `-y` asks whether to delete `.git` and the starter code. Answer no.
+- `ddev theme` installs the npm packages of the theme. After it, `ddev exec 'cd web/themes/custom/openintranet_theme && npx gulp styles'` builds the CSS once. `ddev theme compile` builds and then keeps watching for changes, so it does not end by itself.
 
 ## Project rules
 
+- Edit project code in `starter-modules/` and `starter-theme/`. Git ignores the copies in `web/` that Drupal runs.
+- `recipes/` and the modules' `config/install` ship the config. There is no config directory.
 - After an edit in `starter-modules/`, copy it to the running site and rebuild the cache:
   `cp -R starter-modules/openintranet_core web/modules/openintranet_custom_modules/`
 - There is no upgrade path for the starter code on installed sites. A change reaches new installations only, so check it on a fresh install.
@@ -66,5 +81,6 @@ ddev exec 'cd web/themes/custom/openintranet_theme && npx gulp styles'   # one C
 
 ## More context
 
+- `docs/agents/project-facts.md`: bundles, fields, hooks, routes, entity types, preprocess functions, templates and components. Read the part you need before you change one of them. After such a change run the script named at its top.
 - `docs/agents/site.md`: roles, key pages and known traps. Read it before you verify a change in the browser.
 - `docs/Migrating_Existing_Sites_To_Starter_Modules.md`: read it before you move or rename a module.

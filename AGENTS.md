@@ -10,10 +10,13 @@ This repository does one thing: it creates an `AGENTS.md` for a Drupal project. 
 - Write `<cli>` for the site CLI. Short sentences, simple English, no em dashes.
 - `skills/drupal-agents-setup/assets/AGENTS-TEMPLATE.md` is the source. Copy it to the root after an edit, because people download the root file by its URL.
 
+- What a script can find goes in `discover.php`, not in a step for the agent. The same project must give the same files on each run: sort every list, and mark what depends on the machine or the day as local.
+- Each row of the checklist is printed for every project, also when nothing was found. `README.md` lists the same rows in the same order.
+
 ## Check
 
 ```bash
-python3 tests/check.py      # structure, sizes, links, and discover.php on two fixture projects
+python3 tests/check.py      # structure, sizes, links, and discover.php on two fixture projects, twice each
 ```
 
 It needs Python 3 and PHP.

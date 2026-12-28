@@ -1,96 +1,90 @@
 ---
 name: drupal-agents-setup
-description: Set up a Drupal project for AI coding agents. Writes a short AGENTS.md from the real project, plus docs/agents/site.md, and proves the commands in both. Run once per project, and again after a major upgrade.
+description: Set up a Drupal project for AI coding agents. Goes through a fixed checklist, writes AGENTS.md and docs/agents/ from the real project, and proves the commands. Run once per project, and again after a major upgrade.
 disable-model-invocation: true
 license: MIT
 ---
 
 # Set up a Drupal project for agents
 
-The result is two files that a new agent can trust:
+A script finds and writes the facts, so they are the same on every run. You add what a script cannot know, and only after the user agrees.
 
-- `AGENTS.md`, under 120 lines. An agent loads it in every session, so each line must earn its place.
-- `docs/agents/site.md`. An agent reads it when it verifies a change on the running site.
+| File | Written by | Holds |
+|---|---|---|
+| `docs/agents/project-facts.md` | the script | The checklist and every detail: bundles, fields, hooks, routes, templates |
+| `AGENTS.md`, between the `drupal-facts` markers | the script | Stack, commands, where things are |
+| `AGENTS.md`, the rest, under 120 lines in total | you | Project rules that the user accepted, and the Drupal rules of the template |
+| `docs/agents/site.md` | you | Roles, key pages and traps of the running site |
 
-Keep a line only when an agent would act differently without it. Leave out what one look at the code or config shows, and general Drupal knowledge. In a study of context files, generated files that repeat the repository raised the cost by about 20% and did not solve more tasks.
+Never edit what the script writes. When it is wrong, tell the user, and write the correct fact under "Project rules".
 
-## 1. Collect the facts
+## 1. Run the checklist
 
-Run the script from the project root. It only reads files:
+From the project root. This only reads files:
 
 ```bash
 ddev exec php .agents/skills/drupal-agents-setup/scripts/discover.php
 ```
 
-Without DDEV, or when the site is stopped, use `php` on the host. When the agent installed the skill elsewhere, use that path.
+Without DDEV use `php` on the host. When the skill is installed elsewhere, use that path.
 
-When the config is not in the code, read the content model from the running site:
+When row 6 says "not in the code" and the site runs, export its config to a temporary directory and run the script again with it. This changes neither the site nor the project:
 
 ```bash
-<cli> php:eval "foreach (['node_type', 'media_type', 'taxonomy_vocabulary', 'user_role'] as \$t) { if (\Drupal::entityTypeManager()->hasDefinition(\$t)) { echo \$t, ': ', implode(', ', array_keys(\Drupal::entityTypeManager()->getStorage(\$t)->loadMultiple())), PHP_EOL; } }"
+<cli> php:eval '$from = \Drupal::service("config.storage.export"); $to = new \Drupal\Core\Config\FileStorage("/tmp/agents-config"); $to->deleteAll(); foreach ($from->listAll() as $name) { $to->write($name, $from->read($name)); }'
+ddev exec php .agents/skills/drupal-agents-setup/scripts/discover.php --config=/tmp/agents-config
 ```
 
-`<cli>` is `ddev drush` with Drush 13 and `ddev dr` with Drush 15.
+`<cli>` is `ddev drush` with Drush 13 and `ddev dr` with Drush 15, which has no `--destination` option for `config:export`. Use the same `--config` in step 3. On a multisite follow [references/multisite.md](references/multisite.md) instead.
 
-On a multisite the script prints a "Sites" section. Then also follow [references/multisite.md](references/multisite.md).
+## 2. STOP: show the checklist, ask
 
-Then read what the script lists under "Agent files already here", the README, and the CI file. An existing `AGENTS.md` or `CLAUDE.md` holds decisions people made. Collect its project rules, and change nothing yet.
+Show the user the whole checklist table as the script printed it, every row, also "none" and "not known". Then ask in the same message, numbered, with your best guess for each, so that "yes" is a full answer:
 
-Done when you can name the core version, the site CLI, the config directory and each custom module, or say which of them does not exist. When a module has two copies, find out which one people edit and write that down.
+1. Is a row wrong or missing?
+2. What does the site do, and for whom?
+3. Which roles matter for testing?
+4. How does code reach production, and what runs on deploy?
+5. Which mistakes do new developers make here?
+6. What must an agent never do here?
 
-## 2. Learn what the code does not say
+Wait for the answer.
 
-Read the custom modules enough to write one line of responsibility for each. Look for what would surprise a newcomer: an update hook that moves data, a hook that changes contrib behaviour, a patch, a cron or queue job, an API client.
+When nobody can answer, for example in `claude -p` or `codex exec`, go on without the answers. Put the questions in your report.
 
-Then ask the user, in one message, only what you could not find. Number the questions and give your best guess for each, so that "yes" is a full answer. Usual gaps:
+## 3. Write the facts
 
-1. What does the site do, and for whom?
-2. Which roles matter for testing?
-3. How does code reach production, and what runs on deploy?
-4. Which mistakes do new developers make here?
-5. What must an agent never do here?
+Run the same command with `--write` at the end. It creates `AGENTS.md` from [assets/AGENTS-TEMPLATE.md](assets/AGENTS-TEMPLATE.md), or puts its block into the `AGENTS.md` that is already there.
 
-When nobody can answer now, for example in `claude -p` or `codex exec`, continue with your best guess and list it as "unconfirmed" in your report. The files get only what the code or the running site shows. A guess written as a fact misleads every later session.
+Then edit the text outside the markers. In a new file follow the SETUP comments. In an old file delete the lines that the block repeats, correct what is wrong and keep the project rules of the people. Move documentation worth reading to a file in `docs/` with its full text.
 
-## 3. Write AGENTS.md
+For Claude Code, add a `CLAUDE.md` with the single line `@AGENTS.md` when there is none. When there is one, move its shared rules to `AGENTS.md` and import that file.
 
-Start from [assets/AGENTS-TEMPLATE.md](assets/AGENTS-TEMPLATE.md) and follow its SETUP comments. Remove whole sections that do not apply.
+## 4. STOP: propose additions, let the user choose
 
-When the project has an `AGENTS.md` already, edit it: keep its project rules, correct what is wrong, cut what the code shows. Show the user the list of removed lines. Move a log or documentation that is still worth reading to a file in `docs/` with its full text. A note that it is in the Git history is not enough, because nobody will find it there.
+Go through the "Review list" that the script printed, in its order, and read each item. Also read the README and the agent files that the script lists. For each item write one of two things:
 
-Write for everyone who clones the repository:
+- a proposal: one line for "Project rules", with the file that proves it. It must name a mistake that an agent would make without it
+- "nothing"
 
-- Leave out what belongs to one machine or one day: the local site URL, versions to the patch level, counts of config objects or old findings. Say how to get the value instead.
-- Leave out what comes from your user's personal instruction files. Other people do not have them.
-- Check each "all", "every", "none" and "ignored by Git" with a command, such as `grep -rL` or `git check-ignore`, before you write it. When there is an exception, name it.
-- Before you write that a test or command cannot run here, find the code that stops it and confirm that something calls that code.
+Show the result as one numbered list, then the items with "nothing", so that the user sees that none was skipped. Example: `3. Prices come from the ERP at night, never edit field_price by hand (shop_prices/src/Importer.php)`. The user answers with numbers. Add only those.
 
-For Claude Code, add a `CLAUDE.md` with the single line `@AGENTS.md` when the project has no `CLAUDE.md`. Newer versions read `AGENTS.md` directly, older ones do not. When there is a `CLAUDE.md`, move its shared rules to `AGENTS.md` and import that file.
+When nobody can answer, add none. Put the numbered list in your report, so that the user can choose later.
 
-## 4. Write docs/agents/site.md
+A line in `AGENTS.md` is for everyone who clones the project. Leave out what belongs to one machine or one day, and rules from your user's personal instruction files. Check each "all", "every" and "none" with a command.
 
-Use the running site. Record only what you opened yourself:
+## 5. Write docs/agents/site.md
 
-- **Roles**: machine name, what the role does, how to log in as a test user of that role. Never write a password or a login link.
-- **Key pages**: 5 to 10 paths, each with what a healthy page shows.
-- **Test data**: which content is safe to edit, and how to get a fresh database.
-- **Traps**: what misled you, for example an external service that does not answer locally, or a page that is slow on first load.
+Use the running site. Record only what you opened yourself: roles and how to log in as each, 5 to 10 key pages with what a healthy page shows, test data that is safe to edit, and what misled you. Never write a password or a login link. When the site does not run, say so and leave this file out.
 
-When the site does not run, say so, and leave this file out. An unchecked map is worse than none.
+## 6. Prove it
 
-## 5. Prove it
+1. Run the commands in `AGENTS.md` once and note the exit codes. Do not run a command that replaces a database or files, writes config or updates packages, such as `config:export`, `updatedb`, `composer install` or a project command that imports data. Read those or run them with `--help`, and say so in the report. When a command fails here, write the reason under "Project rules". When no site runs, check that each command exists.
+2. `grep -nE 'SETUP|\[[A-Z_]{3,}\]|\| ddev dr\]' AGENTS.md` prints nothing.
+3. `wc -l AGENTS.md` shows 120 or less.
+4. The script with `--check` instead of `--write` says "The facts match the project".
+5. Put back what the checks changed. `git status --short` shows only your files and what was there before.
 
-1. Run every command in `AGENTS.md` once, also `ddev start` and the cache rebuild, and note the exit code. A command that you did not run does not stay in the file. When the site cannot run here, check instead that each command exists in `composer.json`, `vendor/bin` or `.ddev/commands`, and say in the report that none of them was run. Correct or delete each one that fails. For a test or lint command, old failures are fine; a missing tool or config is not.
-2. Check for leftovers. This must print nothing:
+## 7. Report
 
-   ```bash
-   grep -nE 'SETUP|\[[A-Z_]{3,}\]|\| ddev dr\]' AGENTS.md
-   ```
-
-3. Check the size: `wc -l AGENTS.md` shows 120 or less.
-4. Put back what the checks changed. Rebuild theme assets with the production command, and delete files you made in `/tmp` or the project. `git status --short` shows only your files and what was there before.
-5. Read each line again and ask what an agent would do wrong without it. Delete the line when you have no answer.
-
-## 6. Report
-
-List each command from `AGENTS.md` with its exit code, which facts are unconfirmed, and what you removed. Commit only when the user asks.
+List the files, each command with its exit code or "not run", the open questions, the proposals that were not added, and the lines you removed. Tell the user that `--check` finds outdated facts later, also in CI. Commit only when the user asks.

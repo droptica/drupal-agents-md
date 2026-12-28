@@ -46,23 +46,12 @@ For `user:login` add `--url=SITE_URL` as well.
 
 ## 3. What goes in AGENTS.md
 
-Add this section after "Stack", with one row per site:
+`discover.php --write` writes the "Sites" section with the config of each site, and puts the site option in every command. `--config` does not work here, because it reads one site. Add this under "Project rules":
 
-```markdown
-## Sites
-
-This is a multisite. Every site command needs the site: `[ddev drush --uri=SITE]`. Without it the command runs on `[site that you saw]`. A wrong name gives no error.
-
-| SITE | What it is | Local URL | Config |
-|---|---|---|---|
-| `[directory]` | [purpose, languages] | [host] | `[config/directory]/` |
-
-- Modules differ per site. [Which custom modules run only on some sites.]
-- A config change is exported for each site that needs it.
-```
-
-- Write the site commands under "Commands" with `--uri=SITE` in them.
-- Local URLs are fine in this table when they come from `.ddev/config.yaml`, because everybody has the same ones.
+- The purpose and local URL of each site, one line per site.
+- Which site a command without the option runs on, as you saw it in part 1.
+- That a config change is exported for each site that needs it.
+- Local URLs are fine when they come from `.ddev/config.yaml`, because everybody has the same ones.
 - "Done means" gets one more step: the change was checked on each site that uses it.
 - `ddev snapshot` holds the databases of all sites, and a restore brings all of them back. `ddev import-db` and `ddev export-db` need `--database=NAME` for a site other than the default database. Add this under "Ask first" when people here use them.
 
