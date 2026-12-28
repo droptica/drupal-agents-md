@@ -4,6 +4,8 @@
 
 <!-- SETUP: Fill every [PLACEHOLDER], delete every line that does not apply, delete all SETUP comments. Keep the result under 120 lines. Run each command once before you keep it. -->
 
+<!-- drupal-facts:start. The setup script replaces everything up to the end marker. -->
+
 ## Stack
 
 - Drupal [CORE_VERSION], PHP [PHP_VERSION], Drush [DRUSH_VERSION]
@@ -34,9 +36,11 @@ ddev start                                             # start the site
 - Content model: [the bundles that matter and how they relate, one or two lines]
 - Integrations: [external systems and the module that talks to each]
 
+<!-- drupal-facts:end -->
+
 ## Project rules
 
-<!-- SETUP: Only rules that the code and config do not show. Ask the user for them. Good: "Prices come from the ERP at night, never edit field_price by hand." Bad: "Follow Drupal coding standards." -->
+<!-- SETUP: Only the proposals that the user accepted. Only rules that the code and config do not show. Ask the user for them. Good: "Prices come from the ERP at night, never edit field_price by hand." Bad: "Follow Drupal coding standards." -->
 - [rule, and the reason for it]
 - Branches and commits: [base branch, branch name, commit format with one real example]
 
@@ -64,5 +68,6 @@ ddev start                                             # start the site
 
 ## More context
 
+- `docs/agents/project-facts.md`: bundles, fields, hooks, routes, entity types, preprocess functions, templates and components. Read the part you need before you change one of them. After such a change run the script named at its top.
 - `docs/agents/site.md`: roles, key pages, test data and known traps. Read it before you verify a change in the browser.
 <!-- SETUP: Add a line for each document that already exists and is worth reading, with the condition for reading it. -->

@@ -2,24 +2,60 @@
 
 /**
  * @file
- * Prints the facts about a Drupal project that an AGENTS.md needs.
+ * Goes through a fixed checklist of facts about a Drupal project.
  *
- * Read-only. Needs no database and no running site.
+ * The same code and config give the same facts, on each run and each machine.
+ * Needs no database and no running site.
  *
  *   ddev exec php .agents/skills/drupal-agents-setup/scripts/discover.php
- *   php .agents/skills/drupal-agents-setup/scripts/discover.php [project-root]
+ *   php .agents/skills/drupal-agents-setup/scripts/discover.php [options] [project-root]
+ *
+ * Without options it only prints. Options:
+ *   --write       Writes docs/agents/project-facts.md and the facts block of
+ *                 AGENTS.md. Text outside the block stays as it is.
+ *   --check       Exit code 1 when these two files differ from the project.
+ *   --config=DIR  Reads the config from DIR. For a project without exported
+ *                 config in the code: export it from the running site first.
  *
  * From settings*.php it reads only the config sync path. It prints no other
  * value from those files, so the output holds no credentials.
  */
 
-$root = isset($argv[1]) ? realpath($argv[1]) : getcwd();
+const FACTS_FILE = 'docs/agents/project-facts.md';
+const BLOCK_START = '<!-- drupal-facts:start. Written by discover.php --write. Do not edit by hand. -->';
+const BLOCK_END = '<!-- drupal-facts:end -->';
+const LIVE = 'exported from the running site';
+
+function stop(string $message): void {
+  fwrite(STDERR, "$message\n");
+  exit(2);
+}
+
+$mode = 'print';
+$config_option = '';
+$root = getcwd();
+foreach (array_slice($argv, 1) as $argument) {
+  if ($argument === '--write' || $argument === '--check') {
+    $mode = substr($argument, 2);
+  }
+  elseif (strpos($argument, '--config=') === 0) {
+    $config_option = (string) realpath(substr($argument, 9));
+    if (!is_file("$config_option/core.extension.yml")) {
+      stop('No core.extension.yml in ' . substr($argument, 9) . '. Export the config of the site to that directory first.');
+    }
+  }
+  elseif ($argument[0] === '-') {
+    stop("Unknown option $argument. Use --write, --check or --config=DIR.");
+  }
+  else {
+    $root = realpath($argument);
+  }
+}
 while ($root && !is_file("$root/composer.json") && dirname($root) !== $root) {
   $root = dirname($root);
 }
 if (!$root || !is_file("$root/composer.json")) {
-  fwrite(STDERR, "No composer.json here or in a parent directory. Run this from the project.\n");
-  exit(1);
+  stop('No composer.json here or in a parent directory. Run this from the project.');
 }
 chdir($root);
 
@@ -46,15 +82,140 @@ function yaml_value(string $file, string $key): string {
   return trim((string) preg_replace('/\s+#.*$/', '', $value));
 }
 
-function section(string $title): void {
-  echo "\n## $title\n";
+/**
+ * Collects the output. A local section or note depends on the machine or the
+ * day, so it is printed and never written to a file.
+ */
+$report = [];
+
+function section(string $title, bool $local = FALSE): void {
+  global $report;
+  $report[] = ['title' => $title, 'local' => $local, 'lines' => []];
 }
 
-function fact(string $label, $value): void {
+function fact(string $label, $value, string $local_note = ''): void {
   if (is_array($value)) {
     $value = implode(', ', $value);
   }
-  echo "- $label: " . ($value === '' ? 'none' : $value) . "\n";
+  line("- $label: " . ($value === '' ? 'none' : $value), $local_note);
+}
+
+function line(string $text, string $local_note = ''): void {
+  global $report;
+  $report[count($report) - 1]['lines'][] = [$text, $local_note];
+}
+
+/**
+ * Shortens a version to major.minor, so that a patch release changes no file.
+ */
+function minor(string $version): string {
+  return preg_match('/^\d+\.\d+/', $version, $match) ? $match[0] : $version;
+}
+
+/**
+ * Lists the files under one extension. Nested extensions are left out.
+ */
+function extension_files(string $dir, array $extension_dirs): array {
+  $files = [];
+  $skip = ['node_modules', 'vendor', 'tests', 'dist', 'build', 'bower_components'];
+  $tree = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
+    new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+    static function ($file) use ($skip, $extension_dirs) {
+      $name = $file->getFilename();
+      return !$file->isDir() || ($name[0] !== '.' && !in_array($name, $skip, TRUE) && !in_array($file->getPathname(), $extension_dirs, TRUE));
+    }
+  ), RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD);
+  foreach ($tree as $file) {
+    $files[] = substr($file->getPathname(), strlen($dir) + 1);
+  }
+  sort($files);
+  return $files;
+}
+
+/**
+ * Reads the ID and the kind of the entity type that a class declares.
+ */
+function entity_type(string $code): array {
+  if (preg_match('/^[ \t]*(?:\*[ \t]*@|#\[)(Content|Config)EntityType\((.*)/ms', $code, $match) && preg_match('/\bid\s*[:=]\s*[\'"](\w+)[\'"]/', $match[2], $id)) {
+    return [$id[1], strtolower($match[1])];
+  }
+  return [];
+}
+
+/**
+ * Reads what one custom module or theme does, from its files.
+ *
+ * Hooks in attributes are all found. A hook function is matched by its name,
+ * so a function for a hook that a contrib module defines can be missing.
+ */
+function read_extension(string $name, string $dir, array $extension_dirs, array $entity_types): array {
+  $facts = array_fill_keys(['hooks', 'preprocess', 'suggestions', 'updates', 'entity types', 'plugins', 'commands', 'http', 'routes', 'permissions', 'subscribers', 'libraries', 'templates', 'components', 'config'], []);
+  $entity_hooks = '(?:entity|node|user|media|taxonomy_term|paragraph|comment|file|block_content|menu_link_content|commerce_\w+' . implode('', array_map(static fn($type) => "|$type", $entity_types)) . ')_(?:insert|update|presave|predelete|delete|access|create|create_access|field_access|view|load)';
+  $known_hooks = "/^(?:\w+_alter|$entity_hooks|cron|help|mail|theme|install|uninstall|modules_installed|modules_uninstalled|schema|requirements|tokens|token_info|entity_base_field_info|entity_bundle_field_info|page_attachments|page_top|page_bottom|user_login|user_logout|user_cancel|node_grants|node_access_records|views_data|views_pre_\w+|views_query_\w+)$/";
+  foreach (extension_files($dir, $extension_dirs) as $file) {
+    $base = basename($file);
+    if (preg_match('/\.(php|module|theme|install|inc|profile)$/', $base)) {
+      $raw = (string) file_get_contents("$dir/$file");
+      $code = php_code("$dir/$file");
+      $found = [];
+      if (preg_match_all('/^function\s+&?' . preg_quote($name, '/') . '_(\w+)\s*\(/m', $code, $match)) {
+        foreach ($match[1] as $hook) {
+          if (preg_match('/^(?:update_\d+|post_update_\w+|deploy_\w+)$/', $hook)) {
+            $facts['updates'][] = $hook;
+          }
+          elseif (preg_match($known_hooks, $hook) || strpos($hook, 'preprocess') === 0) {
+            $found[] = $hook;
+          }
+        }
+      }
+      if (preg_match_all('/^[ \t]*#\[Hook\(\s*(?:hook:\s*)?[\'"](\w+)[\'"]/m', $raw, $match)) {
+        $found = array_merge($found, $match[1]);
+      }
+      foreach ($found as $hook) {
+        $facts[strpos($hook, 'preprocess') === 0 ? 'preprocess' : (strpos($hook, 'theme_suggestions_') === 0 ? 'suggestions' : 'hooks')][] = $hook;
+      }
+      if ($type = entity_type($raw)) {
+        $facts['entity types'][] = "$type[0] ($type[1])";
+      }
+      if (preg_match('#^src/Plugin/(.+)/(\w+)\.php$#', $file, $match) && !preg_match('/(Base|Interface|Trait|Manager)$/', $match[2])) {
+        $facts['plugins'][] = str_replace('/', ' ', $match[1]) . ": $match[2]";
+      }
+      if (preg_match('#^src/(?:Drush/)?Commands?/#', $file) && preg_match_all('/^[ \t]*(?:\*[ \t]*@command[ \t]+|#\[(?:\w+\\\\)*(?:As)?Command\(\s*(?:name:\s*)?[\'"])([\w:.-]+)/m', $raw, $match)) {
+        $facts['commands'] = array_merge($facts['commands'], $match[1]);
+      }
+      if (preg_match('/http_client|GuzzleHttp\\\\|curl_init|httpClient\(/', $code)) {
+        $facts['http'][] = $file;
+      }
+      if (preg_match('#^src/EventSubscriber/(\w+)\.php$#', $file, $match)) {
+        $facts['subscribers'][] = $match[1];
+      }
+    }
+    elseif (preg_match('/\.routing\.yml$/', $base)) {
+      preg_match_all('/^\s+path:\s*[\'"]?([^\'"\s#]+)/m', (string) file_get_contents("$dir/$file"), $match);
+      $facts['routes'] = array_merge($facts['routes'], $match[1]);
+    }
+    elseif (preg_match('/\.(permissions|libraries)\.yml$/', $base, $kind)) {
+      preg_match_all('/^[\'"]?([^\s#\'"][^:\'"]*)[\'"]?:/m', (string) file_get_contents("$dir/$file"), $match);
+      $facts[$kind[1]] = array_merge($facts[$kind[1]], array_diff($match[1], ['permission_callbacks']));
+    }
+    elseif (substr($base, -10) === '.html.twig') {
+      if (strpos("/$file", '/components/') === FALSE) {
+        $facts['templates'][] = $file;
+      }
+    }
+    elseif (substr($base, -14) === '.component.yml') {
+      $facts['components'][] = substr($base, 0, -14);
+    }
+    elseif (preg_match('#^config/(install|optional)/#', $file)) {
+      $facts['config'][] = $file;
+    }
+  }
+  foreach ($facts as $key => $values) {
+    $values = array_values(array_unique($values));
+    sort($values, SORT_NATURAL);
+    $facts[$key] = $values;
+  }
+  return $facts;
 }
 
 /**
@@ -156,10 +317,8 @@ function read_site(string $dir, string $web): array {
  * Reads the facts of one site from its sync directory and its active splits.
  */
 function read_config(array $site, array $prefixes): array {
-  $files = [];
-  $facts = ['files' => 0, 'modules' => [], 'profile' => '', 'theme' => '', 'admin' => '', 'langcode' => '', 'found' => FALSE, 'ids' => array_fill_keys(array_keys($prefixes), [])];
+  $facts = ['modules' => [], 'profile' => '', 'theme' => '', 'admin' => '', 'langcode' => '', 'found' => FALSE, 'fields' => [], 'ids' => array_fill_keys(array_keys($prefixes), [])];
   foreach ($site['dirs'] as $dir) {
-    $files = array_unique(array_merge($files, array_map('basename', glob("$dir/*.yml") ?: [])));
     if (is_file("$dir/core.extension.yml")) {
       $facts['found'] = TRUE;
       foreach (['module', 'theme'] as $key) {
@@ -174,13 +333,24 @@ function read_config(array $site, array $prefixes): array {
       $facts['ids'][$label] = array_values(array_unique(array_merge($facts['ids'][$label], config_ids($dir, $prefix))));
       sort($facts['ids'][$label]);
     }
+    foreach (glob("$dir/field.field.*.yml") ?: [] as $file) {
+      [$entity_type, $bundle, $field] = explode('.', substr(basename($file, '.yml'), strlen('field.field.'))) + ['', '', ''];
+      $type = yaml_value($file, 'field_type');
+      if (preg_match('/^[ \t]+handler: [\'"]?default:(\w+)/m', (string) file_get_contents($file), $target)) {
+        $type .= " to $target[1]";
+      }
+      $facts['fields']["$entity_type.$bundle"][$field] = $type;
+    }
   }
   foreach ($site['splits'] as $split) {
     foreach (['module', 'theme'] as $key) {
       $facts['modules'] = array_merge($facts['modules'], yaml_items($site['dirs'][0] . "/config_split.config_split.$split.yml", $key));
     }
   }
-  $facts['files'] = count($files);
+  ksort($facts['fields']);
+  foreach ($facts['fields'] as $bundle => $fields) {
+    ksort($facts['fields'][$bundle]);
+  }
   $facts['ids']['Languages'] = array_values(array_diff($facts['ids']['Languages'], ['und', 'zxx']));
   return $facts;
 }
@@ -216,9 +386,15 @@ foreach (glob("$web/sites/*/settings.php") ?: [] as $file) {
 // Drupal looks for other sites only when sites.php exists.
 $multisite = count($site_dirs) > 1 && is_file("$web/sites/sites.php");
 
-echo "# Project facts\n";
+$ddev = is_file('.ddev/config.yaml');
+// Without a name in the config, DDEV takes the directory name of each clone.
+$ddev_name = $ddev ? yaml_value('.ddev/config.yaml', 'name') : '';
+$ddev_host = $ddev_name !== '' ? $ddev_name : (getenv('DDEV_PROJECT') ?: basename($root));
+if ($config_option !== '' && $multisite) {
+  stop('--config reads one site, and this is a multisite. Export the config of each site to the code, or read it from each running site.');
+}
 
-section('Versions');
+section('Versions', TRUE);
 fact('Project', $composer['name'] ?? 'no name in composer.json');
 fact('Drupal core', $locked['drupal/core'] ?? 'not locked, composer.json asks for ' . ($required['drupal/core-recommended'] ?? $required['drupal/core'] ?? 'nothing'));
 $drush = $locked['drush/drush'] ?? '';
@@ -229,13 +405,13 @@ if ($drush === '') {
 else {
   $cli = (int) $drush >= 14 ? 'vendor/bin/dr' : 'vendor/bin/drush';
 }
-if ($drush !== '' && is_file('.ddev/config.yaml')) {
+if ($drush !== '' && $ddev) {
   $cli = str_replace('vendor/bin/', 'ddev ', $cli);
 }
 $core = $locked['drupal/core'] ?? '0';
 if ($multisite && $drush !== '') {
   $option = (int) $drush >= 14 ? '--url' : '--uri';
-  fact('Site CLI', "$cli $option=SITE. MULTISITE: an unknown SITE gives no error, the command runs on another site. Without $option it runs on " . ($option === '--uri' && is_file('.ddev/config.yaml') ? 'the site of the main DDEV host, ' . (yaml_value('.ddev/config.yaml', 'name') ?: basename($root)) . '.ddev.site' : 'the fallback, sites/default'));
+  fact('Site CLI', "$cli $option=SITE. MULTISITE: an unknown SITE gives no error, the command runs on another site. Without $option it runs on " . ($option === '--uri' && $ddev ? "the site of the main DDEV host, $ddev_host.ddev.site" : 'the fallback, sites/default'));
   if ($option === '--url' && (version_compare($core, '11.5.2', '<') || (version_compare($core, '12.0.0-dev', '>=') && version_compare($core, '12.0.2', '<')))) {
     fact('WARNING', "`dr --url` in core $core does not select the site, every command runs on sites/default. Read references/multisite.md in this skill");
   }
@@ -247,17 +423,17 @@ fact('PHP in composer.json', $required['php'] ?? ($composer['config']['platform'
 fact('Web root', $web);
 
 section('Local environment');
-if (is_file('.ddev/config.yaml')) {
-  fact('DDEV project', yaml_value('.ddev/config.yaml', 'name') ?: basename($root));
+$commands = [];
+if ($ddev) {
+  fact('DDEV project', $ddev_name ?: 'no name in the config, DDEV uses the directory name');
   fact('DDEV type and PHP', yaml_value('.ddev/config.yaml', 'type') . ', PHP ' . (yaml_value('.ddev/config.yaml', 'php_version') ?: 'default'));
-  $commands = [];
   foreach (glob('.ddev/commands/*/*') ?: [] as $file) {
     $code = is_file($file) ? trim((string) file_get_contents($file)) : '';
     if ($code !== '' && !preg_match('/\.example$|README|^\./', basename($file)) && strpos($code, '#ddev-generated') === FALSE) {
       preg_match('/^## Description:\s*(.+)$/m', $code, $match);
       // DDEV takes the command name from "Usage", then from the file name.
       $name = preg_match('/^## Usage:\s*(\S+)/m', $code, $usage) ? $usage[1] : basename($file);
-      $commands[] = "ddev $name" . (isset($match[1]) ? ' (' . trim($match[1]) . ')' : '');
+      $commands[$name] = "ddev $name" . (isset($match[1]) ? ' (' . trim($match[1]) . ')' : '');
     }
   }
   fact('Project DDEV commands', $commands);
@@ -281,21 +457,25 @@ $tools = [
   'Codeception' => ['codeception/codeception', ['codeception.yml', 'codeception.dist.yml']],
   'Behat' => ['behat/behat', ['behat.yml', 'behat.yml.dist']],
 ];
+$quality = [];
 foreach ($tools as $name => [$package, $files]) {
   $found = array_values(array_filter($files, 'is_file'));
   if (isset($locked[$package]) || $found) {
-    fact($name, ($locked[$package] ?? 'NOT INSTALLED') . ', config: ' . ($found ? implode(', ', $found) : 'none'));
+    $quality[$name] = $found;
+    fact($name, (isset($locked[$package]) ? minor($locked[$package]) : 'NOT INSTALLED') . ', config: ' . ($found ? implode(', ', $found) : 'none'));
   }
 }
-fact('Playwright or Cypress config', array_map('basename', array_merge(glob('playwright.config.*') ?: [], glob('cypress.config.*') ?: [])));
+$browser_tests = array_map('basename', array_merge(glob('playwright.config.*') ?: [], glob('cypress.config.*') ?: []));
+fact('Playwright or Cypress config', $browser_tests);
 fact('Composer scripts', array_keys($composer['scripts'] ?? []));
-fact('CI and deploy', array_merge(array_values(array_filter(['.gitlab-ci.yml', 'bitbucket-pipelines.yml', 'Jenkinsfile', 'azure-pipelines.yml', '.circleci/config.yml', '.platform.app.yaml', '.upsun/config.yaml', 'acquia-pipelines.yaml', 'pantheon.yml'], 'is_file')), glob('.github/workflows/*.y*ml') ?: []));
+fact('CI and deploy', $ci = array_merge(array_values(array_filter(['.gitlab-ci.yml', 'bitbucket-pipelines.yml', 'Jenkinsfile', 'azure-pipelines.yml', '.circleci/config.yml', '.platform.app.yaml', '.upsun/config.yaml', 'acquia-pipelines.yaml', 'pantheon.yml'], 'is_file')), glob('.github/workflows/*.y*ml') ?: []));
 
 $prefixes = [
   'Content types' => 'node.type.',
   'Paragraph types' => 'paragraphs.paragraphs_type.',
   'Media types' => 'media.type.',
   'Vocabularies' => 'taxonomy.vocabulary.',
+  'Block types' => 'block_content.type.',
   'Languages' => 'language.entity.',
   'Roles' => 'user.role.',
   'Workflows' => 'workflows.workflow.',
@@ -312,8 +492,8 @@ if ($multisite) {
     }
   }
   $hosts = [];
-  if (is_file('.ddev/config.yaml')) {
-    $hosts[] = (yaml_value('.ddev/config.yaml', 'name') ?: basename($root)) . '.ddev.site';
+  if ($ddev) {
+    $hosts[] = "$ddev_host.ddev.site";
     foreach (yaml_items('.ddev/config.yaml', 'additional_hostnames') as $host) {
       $hosts[] = "$host.ddev.site";
     }
@@ -350,7 +530,7 @@ if ($multisite) {
     $sites[$name] = $data;
     $local = array_values(array_intersect($static[$name] ?? [], $hosts));
     $notes = ['host ' . (implode(', ', $local ?: $static[$name] ?? $guessed[$name] ?? []) ?: ($name === 'default' ? 'each one without a site of its own' : (in_array($name, $hosts, TRUE) ? $name : 'not found, read sites.php')))];
-    $notes[] = $site['dirs'] ? 'config ' . implode(' + ', $site['dirs']) . " ($data[files] files)" : 'no exported config, sync path ' . ($site['sync'] ?: 'not set');
+    $notes[] = $site['dirs'] ? 'config ' . implode(' + ', $site['dirs']) : 'no exported config, sync path ' . ($site['sync'] ?: 'not set');
     if ($site['splits']) {
       $notes[] = 'splits turned on in settings: ' . implode(', ', $site['splits']);
     }
@@ -406,7 +586,10 @@ else {
   if ($site['sync'] !== '') {
     fact("Sync path in $name/$site[file]", $site['sync']);
   }
-  if (!is_file(($site['dirs'][0] ?? '') . '/core.extension.yml')) {
+  if ($config_option !== '') {
+    $site['dirs'] = [$config_option];
+  }
+  elseif (!is_file(($site['dirs'][0] ?? '') . '/core.extension.yml')) {
     foreach (['config/sync', 'config/default', 'config', "$web/sites/default/config/sync"] as $candidate) {
       if (is_file("$candidate/core.extension.yml")) {
         $site['dirs'] = [$candidate];
@@ -419,7 +602,7 @@ else {
     fact('Exported config', 'not found in the code. Read the bundles from the running site');
   }
   else {
-    fact('Exported config', implode(' + ', $site['dirs']) . " ($data[files] files)");
+    fact('Exported config', $config_option !== '' ? 'not in the code. The config here was ' . LIVE : implode(' + ', $site['dirs']));
     fact('Default theme', $data['theme']);
     fact('Admin theme', $data['admin']);
     foreach ($data['ids'] as $label => $ids) {
@@ -428,7 +611,29 @@ else {
       }
     }
   }
-  fact('Site directories', $site_dirs);
+  $sites[$name] = $data;
+  $known = array_filter($sites, static fn($data) => $data['found']);
+}
+
+section('Fields');
+$fields_on = [];
+foreach ($known as $name => $data) {
+  foreach ($data['fields'] as $bundle => $fields) {
+    foreach ($fields as $field => $type) {
+      $fields_on[$bundle]["$field ($type)"][] = $name;
+    }
+  }
+}
+ksort($fields_on);
+foreach ($fields_on as $bundle => $fields) {
+  $notes = [];
+  foreach ($fields as $field => $names) {
+    $notes[] = $field . (count($names) === count($known) ? '' : ' only on ' . implode(' + ', $names));
+  }
+  fact($bundle, $notes);
+}
+if (!$fields_on) {
+  line($known ? '- No configurable fields' : '- Not known, because there is no exported config in the code');
 }
 
 section('Custom code');
@@ -453,6 +658,15 @@ foreach ($tree as $file) {
   $extensions[$file->getBasename('.info.yml')][] = $dir;
 }
 ksort($extensions);
+$extension_dirs = array_map(static fn($dir) => "./$dir", array_merge(...array_values($extensions) ?: [[]]));
+$custom_types = [];
+foreach ($extension_dirs as $dir) {
+  foreach (glob("$dir/src/Entity/*.php") ?: [] as $file) {
+    $custom_types[] = entity_type((string) file_get_contents($file))[0] ?? '';
+  }
+}
+$custom_types = array_unique(array_filter($custom_types));
+$custom = [];
 $in_git = git('rev-parse --is-inside-work-tree') === 'true';
 foreach ($extensions as $name => $dirs) {
   // The copy that Drupal runs comes first.
@@ -461,8 +675,16 @@ foreach ($extensions as $name => $dirs) {
   });
   $dir = $dirs[0];
   $info = "$dir/$name.info.yml";
+  $details = read_extension($name, "./$dir", $extension_dirs, $custom_types);
+  $custom[$name] = [
+    'dir' => $dir,
+    'type' => yaml_value($info, 'type'),
+    'description' => $description = yaml_value($info, 'description'),
+    'base theme' => yaml_value($info, 'base theme'),
+  ] + $details;
   $notes = [];
-  if ($description = yaml_value($info, 'description')) {
+  $local_note = '';
+  if ($description) {
     $notes[] = $description;
   }
   $notes[] = 'core ' . (yaml_value($info, 'core_version_requirement') ?: 'not declared');
@@ -473,24 +695,92 @@ foreach ($extensions as $name => $dirs) {
   $suites = array_map('basename', glob("$dir/tests/src/*", GLOB_ONLYDIR) ?: []);
   $notes[] = $suites ? 'tests: ' . implode('+', $suites) : 'no PHPUnit tests';
   if (is_dir("$dir/components")) {
-    $notes[] = count(array_merge(glob("$dir/components/*/*.component.yml") ?: [], glob("$dir/components/*/*/*.component.yml") ?: [])) . ' SDC';
+    $notes[] = count($details['components']) . ' SDC';
   }
   if (is_file("$dir/package.json")) {
     $notes[] = 'npm scripts: ' . implode(', ', array_keys(read_json("$dir/package.json")['scripts'] ?? []));
   }
-  if (git('check-ignore ' . escapeshellarg($info)) !== '') {
+  $custom[$name]['ignored'] = git('check-ignore ' . escapeshellarg($info)) !== '';
+  if ($custom[$name]['ignored']) {
     $notes[] = 'THIS COPY IS IGNORED BY GIT';
   }
   elseif ($in_git && git('ls-files -- ' . escapeshellarg($info)) === '') {
-    $notes[] = 'THIS COPY IS NOT TRACKED BY GIT, and `git add -A` would add it';
+    $local_note = ' | THIS COPY IS NOT TRACKED BY GIT, and `git add -A` would add it';
   }
   foreach (array_slice($dirs, 1) as $copy) {
     $notes[] = "second copy in $copy";
   }
-  fact($dir, implode(' | ', $notes));
+  $custom[$name]['copies'] = array_slice($dirs, 1);
+  fact($dir, implode(' | ', $notes), $local_note);
 }
 if (!$extensions) {
   fact('Custom modules and themes', '');
+}
+
+section('Custom code in detail');
+$labels = [
+  'entity types' => 'entity types',
+  'hooks' => 'hooks',
+  'plugins' => 'plugins',
+  'subscribers' => 'event subscribers',
+  'commands' => 'CLI commands',
+  'routes' => 'routes',
+  'permissions' => 'permissions',
+  'http' => 'HTTP client in',
+  'updates' => 'update hooks',
+];
+$review = [];
+foreach ($custom as $name => $extension) {
+  $notes = [];
+  foreach ($labels as $key => $label) {
+    if ($extension[$key]) {
+      $notes[] = "$label: " . implode(', ', $extension[$key]);
+    }
+  }
+  if ($extension['type'] !== 'theme' && $extension['preprocess']) {
+    $notes[] = 'preprocess: ' . implode(', ', $extension['preprocess']);
+  }
+  if ($notes) {
+    fact($name, implode(' | ', $notes));
+  }
+  $reasons = array_filter([
+    preg_grep('/_alter$|access|presave|_insert$|_update$|_delete$|cron/', $extension['hooks']) ? 'hooks that change behaviour' : '',
+    preg_grep('/^QueueWorker/', $extension['plugins']) ? 'queue workers' : '',
+    $extension['http'] ? 'an HTTP client' : '',
+    $extension['updates'] ? 'update hooks' : '',
+    $extension['entity types'] ? 'entity types' : '',
+    $extension['subscribers'] ? 'event subscribers' : '',
+    $extension['copies'] ? 'more than one copy, find out which one people edit' : '',
+  ]);
+  if ($reasons) {
+    $review[] = "$extension[dir]: " . implode(', ', $reasons);
+  }
+}
+line(end($report)['lines'] ? '- Note: a hook function that a contrib module defines can be missing here. Hooks in attributes are complete' : '- none');
+
+section('Themes');
+$default_themes = array_unique(array_filter(array_map(static fn($data) => $data['theme'], $known)));
+sort($default_themes);
+$themes = array_filter($custom, static fn($extension) => $extension['type'] === 'theme');
+foreach (array_diff($default_themes, array_keys($themes)) as $name) {
+  fact($name, 'default theme, not in the custom code');
+}
+foreach ($themes as $name => $theme) {
+  $notes = [in_array($name, $default_themes, TRUE) ? 'default theme' : ($known ? 'not the default theme' : 'default or not: not known')];
+  $notes[] = 'base theme ' . ($theme['base theme'] && $theme['base theme'] !== 'false' ? $theme['base theme'] : 'none');
+  $directories = [];
+  foreach ($theme['templates'] as $file) {
+    $directory = dirname($file);
+    $directories[$directory] = ($directories[$directory] ?? 0) + 1;
+  }
+  $notes[] = 'templates: ' . (implode(', ', array_map(static fn($directory, $count) => "$directory ($count)", array_keys($directories), $directories)) ?: 'none');
+  foreach (['libraries', 'components', 'suggestions', 'preprocess'] as $key) {
+    $notes[] = ($key === 'components' ? 'SDC' : $key) . ': ' . (implode(', ', $theme[$key]) ?: 'none');
+  }
+  fact($name, implode(' | ', $notes));
+}
+if (!$themes && !$default_themes) {
+  line('- No custom theme' . ($known ? '' : '. The default theme is not known, because there is no exported config in the code'));
 }
 
 section('Contrib');
@@ -508,18 +798,309 @@ if (!$patches && is_file($patches_file)) {
 }
 fact('Patched packages', array_keys($patches));
 
-section('Git');
+section('Git', TRUE);
 fact('Remote', preg_replace('#//[^/@]+@#', '//', git('remote get-url origin')));
 fact('Default branch', str_replace('origin/', '', git('symbolic-ref --short refs/remotes/origin/HEAD')) ?: 'unknown');
-echo "- Last commit subjects:\n";
+line('- Last commit subjects:');
 foreach (array_filter(explode("\n", git('log -8 --no-merges --format=%s'))) as $subject) {
-  echo "  - $subject\n";
+  line("  - $subject");
 }
 
-section('Agent files already here');
+section('Agent files already here', TRUE);
 fact('Instruction files', array_values(array_filter(['AGENTS.md', 'CLAUDE.md', 'CLAUDE.local.md', '.claude/CLAUDE.md', 'GEMINI.md', '.cursorrules', '.cursor/rules', '.github/copilot-instructions.md', "$web/AGENTS.md"], 'file_exists')));
 $skills = [];
 foreach (glob('{.agents,.claude,.cursor}/skills/*/SKILL.md', GLOB_BRACE) ?: [] as $file) {
   $skills[basename(dirname($file))] = TRUE;
 }
 fact('Skills', array_keys($skills));
+
+foreach (array_keys($patches) as $package) {
+  $review[] = "patches of $package: what breaks without them";
+}
+foreach ($ci as $file) {
+  $review[] = "$file: what runs on a merge and on deploy";
+}
+
+// ---------------------------------------------------------------------------
+// The checklist. Every row is printed for every project, in this order. "none"
+// means that the script looked and found nothing. The README lists the rows.
+// ---------------------------------------------------------------------------
+$listed = static function (array $items, int $limit = 12): string {
+  $items = array_values(array_unique($items));
+  $more = count($items) - $limit;
+  return !$items ? 'none' : (count($items) > 1 ? count($items) . ': ' : '') . implode(', ', $more > 0 ? array_slice($items, 0, $limit) : $items) . ($more > 0 ? " and $more more" : '');
+};
+$modules_on = array_unique(array_merge([], ...array_values(array_map(static fn($data) => $data['modules'], $known))));
+$ids = static function (string $label) use ($known, $listed): string {
+  if (!$known) {
+    return 'not known, no exported config in the code';
+  }
+  $all = array_unique(array_merge(...array_values(array_map(static fn($data) => $data['ids'][$label], $known))));
+  sort($all);
+  return $listed($all);
+};
+$packages = static function (string $pattern, array $core_modules = []) use ($contrib, $modules_on, $known, $listed): string {
+  $found = [];
+  foreach (preg_grep($pattern, $contrib) as $name) {
+    $found[] = $name . ($known ? (in_array($name, $modules_on, TRUE) ? ' (on)' : ' (off, or its submodules only)') : '');
+  }
+  foreach (array_intersect($core_modules, $modules_on) as $name) {
+    $found[] = "$name (core, on)";
+  }
+  if (!$found && !$known) {
+    return 'none in composer.json. Installed modules are not known';
+  }
+  return $listed($found);
+};
+$from_custom = static function (string $key, array $extensions) use ($listed): string {
+  $found = array_filter(array_map(static fn($extension) => count($extension[$key]), $extensions));
+  return !$found ? 'none' : (count($extensions) === 1 ? (string) reset($found) : implode(', ', array_map(static fn($name, $count) => "$name $count", array_keys($found), $found)));
+};
+$modules = array_filter($custom, static fn($extension) => $extension['type'] !== 'theme');
+$prefix_counts = array_count_values(array_map(static fn($name) => strstr($name, '_', TRUE) ?: $name, array_keys($modules)));
+arsort($prefix_counts);
+$prefix = $prefix_counts && reset($prefix_counts) > 1 ? key($prefix_counts) . '_' : '';
+$php = $ddev ? yaml_value('.ddev/config.yaml', 'php_version') : '';
+$php = $php ?: ($required['php'] ?? ($composer['config']['platform']['php'] ?? ''));
+if ($drush === '' && preg_match_all('/(?:^|[\s|^~])(\d+)/', $required['drush/drush'] ?? '', $match) && count(array_unique($match[1])) === 1) {
+  // Not locked, but composer.json allows one major version only.
+  $drush = $match[1][0];
+}
+$drush_version = isset($locked['drush/drush']) ? 'Drush ' . minor($locked['drush/drush']) : (isset($required['drush/drush']) ? 'Drush not locked (' . $required['drush/drush'] . ')' : ($lock ? 'no Drush' : 'Drush not known, no composer.lock'));
+$core_version = isset($locked['drupal/core']) ? minor($locked['drupal/core']) : 'not locked (' . ($required['drupal/core-recommended'] ?? $required['drupal/core'] ?? 'no core in composer.json') . ')';
+$config_dirs = $known ? ($config_option !== '' ? 'not in the code' : implode(', ', array_unique(array_merge(...array_values(array_map(static fn($name) => read_site("$web/sites/$name", $web)['dirs'] ?: ($multisite ? [] : $site['dirs']), array_keys($known))))))) : 'not in the code';
+$field_count = count(array_merge([], ...array_values(array_map('array_keys', $fields_on))));
+$default_theme_notes = array_map(static fn($name) => $name . (isset($themes[$name]) ? ' (custom, base theme ' . ($themes[$name]['base theme'] && $themes[$name]['base theme'] !== 'false' ? $themes[$name]['base theme'] : 'none') . ')' : ' (not in the custom code)'), $default_themes);
+
+$checklist = [
+  'Project name' => $composer['name'] ?? 'none in composer.json',
+  'Drupal, PHP and Drush version' => "Drupal $core_version, PHP " . ($php ?: 'not set') . ", $drush_version",
+  'Local environment' => $ddev ? 'DDEV' . ($ddev_name ? " ($ddev_name)" : '') . ', project commands ' . $listed(array_keys($commands)) : 'no DDEV config in the code',
+  'Web root' => $web,
+  'Multisite' => $multisite ? $listed(array_keys($sites)) : 'no',
+  'Exported config' => $config_dirs,
+  'Languages' => $ids('Languages'),
+  'Custom modules' => $listed(array_keys($modules)),
+  'Module prefix' => $prefix ?: 'none that repeats',
+  'Default theme' => $known ? $listed($default_theme_notes) : 'not known, no exported config in the code',
+  'Custom themes' => $listed(array_keys($themes)),
+  'Theme templates' => $from_custom('templates', $themes),
+  'Theme suggestions' => $from_custom('suggestions', $themes),
+  'Preprocess functions in themes' => $from_custom('preprocess', $themes),
+  'Single Directory Components' => $from_custom('components', $custom),
+  'Content types' => $ids('Content types'),
+  'Paragraph types' => $ids('Paragraph types'),
+  'Media types' => $ids('Media types'),
+  'Vocabularies' => $ids('Vocabularies'),
+  'Block types' => $ids('Block types'),
+  'Custom entity types' => $listed(array_merge([], ...array_values(array_map(static fn($extension) => $extension['entity types'], $custom)))),
+  'Fields' => $known ? "$field_count on " . count($fields_on) . ' bundles' : 'not known, no exported config in the code',
+  'Roles' => $ids('Roles'),
+  'Workflows' => $ids('Workflows'),
+  'Commerce' => $packages('/^commerce/'),
+  'JSON:API and GraphQL' => $packages('/^(jsonapi|graphql)/', ['jsonapi']),
+  'AI modules' => $packages('/^(ai|ai_.*|mcp.*|openai.*|gemini.*)$/'),
+  'Search' => $packages('/^(search_api|elasticsearch|typesense|meilisearch|algolia)/', ['search']),
+  'Code that calls other systems' => $listed(array_keys(array_filter($custom, static fn($extension) => $extension['http']))),
+  'Quality tools' => $listed(array_merge(array_keys($quality), $browser_tests)),
+  'Tests in custom code' => $listed(array_keys(array_filter($custom, static fn($extension) => glob("$extension[dir]/tests/src/*", GLOB_ONLYDIR)))),
+  'Patches' => $listed(array_keys($patches)),
+  'CI and deploy files' => $listed($ci),
+];
+
+// ---------------------------------------------------------------------------
+// The facts block of AGENTS.md.
+// ---------------------------------------------------------------------------
+$in_ddev = $ddev ? 'ddev ' : '';
+$run = $ddev ? 'ddev exec ' : '';
+$new_cli = $drush !== '' && (int) $drush >= 14;
+$broken_url = $multisite && $new_cli && (version_compare($core, '11.5.2', '<') || (version_compare($core, '12.0.0-dev', '>=') && version_compare($core, '12.0.2', '<')));
+$site_command = static function (string $command) use ($in_ddev, $run, $new_cli, $multisite, $broken_url, $ddev): string {
+  $quote = $ddev ? "'" : '';
+  if ($broken_url) {
+    return $command === 'cache:rebuild'
+      ? ($ddev ? "ddev exec \"DRUPAL_DEV_SITE_PATH=sites/SITE dr php:eval 'drupal_flush_all_caches();'\"" : "DRUPAL_DEV_SITE_PATH=sites/SITE vendor/bin/dr php:eval 'drupal_flush_all_caches();'")
+      : "$run{$quote}DRUPAL_DEV_SITE_PATH=sites/SITE " . ($ddev ? '' : 'vendor/bin/') . "dr $command$quote";
+  }
+  $cli = $ddev ? $in_ddev . ($new_cli ? 'dr' : 'drush') : 'vendor/bin/' . ($new_cli ? 'dr' : 'drush');
+  return $cli . ($multisite && $command !== 'user:login' ? ($new_cli ? ' --url=SITE' : ' --uri=SITE') : '') . " $command";
+};
+$table = [];
+if ($ddev) {
+  $table[] = ['ddev start', 'start the site'];
+}
+$table[] = [$in_ddev . 'composer install', 'after a pull that changes composer.lock'];
+if ($drush !== '') {
+  $login = $site_command('user:login');
+  if ($multisite || $new_cli) {
+    $url = $multisite ? 'SITE_URL' : ($ddev_name ? "https://$ddev_name.ddev.site" : 'SITE_URL');
+    $option = ($new_cli ? ' --url=' : ' --uri=') . $url;
+    $login = substr($login, -1) === "'" ? substr($login, 0, -1) . "$option'" : $login . $option;
+  }
+  $table[] = [$login, 'one-time login link'];
+  $table[] = [$site_command('cache:rebuild'), 'after PHP, YAML, Twig or service changes'];
+  $table[] = [$site_command('updatedb'), 'run the update hooks'];
+  if ($known && $config_option === '') {
+    $table[] = [$site_command('config:status'), 'drift between the database and the code'];
+    $table[] = [$site_command('config:export'), 'after a change in the admin UI'];
+  }
+}
+foreach (['PHPCS' => ['phpcs', ''], 'PHPStan' => ['phpstan', ' analyse'], 'PHPUnit' => ['phpunit', '']] as $tool => [$name, $arguments]) {
+  if (isset($commands[$name])) {
+    continue;
+  }
+  if (isset($quality[$tool], $locked[$tools[$tool][0]])) {
+    if ($tool === 'PHPUnit' && !$quality[$tool]) {
+      $arguments = ' -c ' . ($web === '.' ? '' : "$web/") . 'core';
+    }
+    if ($tool === 'PHPCS' && !$quality[$tool] && isset($locked['drupal/coder'])) {
+      $arguments = ' --standard=Drupal,DrupalPractice';
+    }
+    $table[] = ["{$run}vendor/bin/$name$arguments PATH", $quality[$tool] ? 'uses ' . $quality[$tool][0] : 'no config file in the project'];
+  }
+}
+foreach ($themes as $theme) {
+  $scripts = array_keys(read_json("$theme[dir]/package.json")['scripts'] ?? []);
+  $build = array_values(array_intersect(['build', 'production', 'prod', 'compile'], $scripts))[0] ?? '';
+  if ($build !== '') {
+    $runner = is_file("$theme[dir]/yarn.lock") ? 'yarn' : (is_file("$theme[dir]/pnpm-lock.yaml") ? 'pnpm' : 'npm');
+    $table[] = ["cd $theme[dir] && $runner run $build", 'theme assets'];
+  }
+}
+foreach ($commands as $name => $text) {
+  $table[] = ["ddev $name", preg_match('/^ddev \S+ \((.*)\)$/', $text, $match) ? $match[1] : 'project command'];
+}
+
+$block = [BLOCK_START, '', '## Stack', ''];
+$block[] = "- Drupal $core_version, PHP " . ($php ?: 'not set') . ", $drush_version";
+$block[] = $ddev ? '- Local environment: DDEV. Run every PHP, Composer and site command through `ddev`' : '- Local environment: no DDEV config in the code';
+$block[] = "- Web root: `$web/`. Exported config: " . ($known && $config_option === '' ? '`' . str_replace(', ', '/`, `', $config_dirs) . '/`' : 'not in the code');
+if ($drush !== '') {
+  $block[] = '- Site CLI: `' . ($ddev ? 'ddev ' : 'vendor/bin/') . ($new_cli ? 'dr`. This project has no `drush` command' : 'drush`');
+}
+if ($multisite) {
+  $block[] = '';
+  $block[] = '## Sites';
+  $block[] = '';
+  $block[] = 'This is a multisite. Name the site in every site command. A wrong or missing name gives no error, the command runs on another site.';
+  $block[] = '';
+  $block[] = '| SITE | Config |';
+  $block[] = '|---|---|';
+  foreach ($sites as $name => $data) {
+    $block[] = "| `$name` | " . (implode(', ', array_map(static fn($dir) => "`$dir/`", read_site("$web/sites/$name", $web)['dirs'])) ?: 'not in the code') . ' |';
+  }
+}
+array_push($block, '', '## Commands', '', '```bash');
+$width = min(60, max(array_map(static fn($row) => strlen($row[0]), $table)));
+foreach ($table as [$command, $note]) {
+  $block[] = str_pad($command, $width) . "  # $note";
+}
+array_push($block, '```', '', '## Where things are', '');
+$git_note = static function (array $extension): string {
+  if (!$extension['ignored']) {
+    return '';
+  }
+  return ' (ignored by Git' . ($extension['copies'] ? ', second copy in `' . $extension['copies'][0] . '/`' : '') . ')';
+};
+if (count($custom) <= 12) {
+  foreach ($custom as $name => $extension) {
+    $text = trim(preg_replace('/\s+/', ' ', $extension['description']), ' .');
+    $text = strlen($text) > 120 ? substr($text, 0, 117) . '...' : $text;
+    $block[] = "- `$extension[dir]/`" . $git_note($extension) . ': ' . ($extension['type'] === 'theme' ? 'theme' . ($text ? '. ' : '') . $text : ($text ?: 'no description in its info file'));
+  }
+}
+else {
+  $groups = [];
+  foreach ($custom as $name => $extension) {
+    $extension['copies'] = array_map('dirname', $extension['copies']);
+    $groups['`' . dirname($extension['dir']) . '/`' . $git_note($extension)][] = "`$name`";
+  }
+  ksort($groups);
+  foreach ($groups as $dir => $names) {
+    $block[] = "- $dir: " . implode(', ', $names);
+  }
+}
+foreach (['Content types', 'Languages'] as $label) {
+  if ($known && $ids($label) !== 'none') {
+    $block[] = "- $label: " . preg_replace('/^\d+: /', '', $ids($label));
+  }
+}
+$block[] = '- Everything else the setup found, such as fields, hooks, routes, preprocess functions and components: `' . FACTS_FILE . '`';
+array_push($block, '', BLOCK_END);
+$block = implode("\n", $block);
+
+// ---------------------------------------------------------------------------
+// Output.
+// ---------------------------------------------------------------------------
+$table = "| # | Checked | Found |\n|---|---|---|\n";
+$number = 0;
+foreach ($checklist as $label => $value) {
+  $table .= '| ' . ++$number . " | $label | " . str_replace('|', '\|', $value) . " |\n";
+}
+$print = static function (bool $with_local) use ($report): string {
+  $text = '';
+  foreach ($report as $section) {
+    if (!$section['local'] || $with_local) {
+      $text .= "\n## $section[title]\n\n";
+      foreach ($section['lines'] as [$line, $note]) {
+        $text .= $line . ($with_local ? $note : '') . "\n";
+      }
+    }
+  }
+  return $text;
+};
+$source = $config_option !== '' ? 'The config was ' . LIVE . ', so run it with `--config` again.' : 'It reads only the code and the exported config.';
+$facts_file = "# Project facts\n\n<!-- Written by discover.php --write from the skill drupal-agents-setup. Do not edit by hand, run it again. $source -->\n\n## Checklist\n\n$table" . $print(FALSE);
+
+if ($mode === 'print') {
+  echo "# Project facts\n\n## Checklist\n\n$table" . $print(TRUE);
+  echo "\n## Review list\n\nRead each item before you propose a rule.\n\n";
+  foreach ($review as $index => $item) {
+    echo $index + 1 . ". $item\n";
+  }
+  echo $review ? '' : "Nothing to review.\n";
+  exit(0);
+}
+
+$old_facts = is_file(FACTS_FILE) ? (string) file_get_contents(FACTS_FILE) : '';
+if ($config_option === '' && strpos($old_facts, 'The config was ' . LIVE) !== FALSE) {
+  stop('The facts file holds the config of the running site. Export it again and add --config=DIR.');
+}
+$agents = is_file('AGENTS.md') ? (string) file_get_contents('AGENTS.md') : '';
+$from_template = $agents === '';
+if ($from_template) {
+  $agents = str_replace('[web]/core', $web === '.' ? 'core' : "$web/core", (string) file_get_contents(__DIR__ . '/../assets/AGENTS-TEMPLATE.md'));
+}
+$starts = substr_count($agents, '<!-- drupal-facts:start');
+$ends = substr_count($agents, BLOCK_END);
+$start = strpos($agents, '<!-- drupal-facts:start');
+$end = strpos($agents, BLOCK_END);
+if ($starts !== $ends || $starts > 1 || ($starts === 1 && $end < $start)) {
+  stop('AGENTS.md must hold the drupal-facts:start and drupal-facts:end markers once each, in this order. Repair them first.');
+}
+if ($starts === 1) {
+  $new_agents = substr($agents, 0, $start) . $block . substr($agents, $end + strlen(BLOCK_END));
+}
+else {
+  // The file is older than the block. Put it before the first "##" heading.
+  $position = preg_match('/^## /m', $agents, $match, PREG_OFFSET_CAPTURE) ? $match[0][1] : strlen($agents);
+  $new_agents = rtrim(substr($agents, 0, $position)) . "\n\n$block\n\n" . substr($agents, $position);
+}
+
+if ($mode === 'check') {
+  $stale = array_keys(array_filter([
+    FACTS_FILE => $old_facts !== $facts_file,
+    'AGENTS.md' => $from_template || $new_agents !== $agents,
+  ]));
+  echo $stale ? 'Out of date: ' . implode(', ', $stale) . ". Run discover.php --write.\n" : "The facts match the project.\n";
+  exit($stale ? 1 : 0);
+}
+if (!is_dir(dirname(FACTS_FILE))) {
+  mkdir(dirname(FACTS_FILE), 0777, TRUE);
+}
+foreach ([FACTS_FILE => $facts_file, 'AGENTS.md' => $new_agents] as $file => $content) {
+  if (file_put_contents($file, $content) === FALSE) {
+    stop("Cannot write $file.");
+  }
+}
+echo 'Wrote ' . FACTS_FILE . ' and ' . ($from_template ? 'a new AGENTS.md' : 'the facts block of AGENTS.md') . ".\n";

@@ -4,9 +4,10 @@
 
 [AGENTS.md](https://agents.md) is the file an AI coding agent reads before it works on your code. This repository does one thing: it writes that file for a Drupal project, from the project itself.
 
-You run one setup skill. It reads your code and config, asks you only what it cannot find, and runs every command before it keeps it. You get:
+You run one setup skill. A script goes through a [fixed checklist](#what-it-checks) and writes the facts, so the same project gives the same facts on every run. The agent then asks you what a script cannot know. You get:
 
 - `AGENTS.md`, under 120 lines: stack, commands, where things are, project rules, and what an agent must ask about first.
+- `docs/agents/project-facts.md`: the checklist and the details, such as fields, hooks, routes and preprocess functions. An agent opens it when it needs them.
 - `docs/agents/site.md`: roles, key pages, test data and known traps of the running site.
 
 Works with Claude Code, Codex, Cursor and other tools that read `AGENTS.md` and [Agent Skills](https://agentskills.io). Written for Drupal 11 and 12 on DDEV with Drush, for one site or a multisite.
@@ -45,9 +46,64 @@ prefix_rule(pattern = ["ddev", ["drush", "dr", "exec"]], decision = "allow")
 
 A command with a redirect such as `> file` does not match a rule. See [Codex rules](https://learn.chatgpt.com/docs/agent-configuration/rules).
 
-**3.** Answer its questions, read the two files it wrote, and commit them. Your whole team then works with the same rules. You can delete the skill after that, or keep it to run the setup again after a major upgrade.
+**3.** The setup stops twice and waits for you:
 
-See both files for a real project, Open Intranet: [AGENTS.md](examples/open-intranet/AGENTS.md) and [docs/agents/site.md](examples/open-intranet/docs/agents/site.md).
+- After the checklist. You see every row and correct what is wrong.
+- Before it adds project rules. You get a numbered list and choose by number.
+
+**4.** Read the files it wrote, and commit them. Your whole team then works with the same rules. Keep the skill to update the facts later, or delete it.
+
+See the files for a real project, Open Intranet: [AGENTS.md](examples/open-intranet/AGENTS.md), [docs/agents/project-facts.md](examples/open-intranet/docs/agents/project-facts.md) and [docs/agents/site.md](examples/open-intranet/docs/agents/site.md).
+
+## What it checks
+
+The same 33 rows for every project, in this order. A row without a result says "none", or "not known" with the reason.
+
+1. Project name
+2. Drupal, PHP and Drush version
+3. Local environment
+4. Web root
+5. Multisite
+6. Exported config
+7. Languages
+8. Custom modules
+9. Module prefix
+10. Default theme
+11. Custom themes
+12. Theme templates
+13. Theme suggestions
+14. Preprocess functions in themes
+15. Single Directory Components
+16. Content types
+17. Paragraph types
+18. Media types
+19. Vocabularies
+20. Block types
+21. Custom entity types
+22. Fields
+23. Roles
+24. Workflows
+25. Commerce
+26. JSON:API and GraphQL
+27. AI modules
+28. Search
+29. Code that calls other systems
+30. Quality tools
+31. Tests in custom code
+32. Patches
+33. CI and deploy files
+
+[discover.php](skills/drupal-agents-setup/scripts/discover.php) does this work. It does not use AI, and without options it only reads files. You can run it without an agent:
+
+```bash
+ddev exec php .agents/skills/drupal-agents-setup/scripts/discover.php           # print the checklist and the details
+ddev exec php .agents/skills/drupal-agents-setup/scripts/discover.php --write   # update the facts, keep your rules
+ddev exec php .agents/skills/drupal-agents-setup/scripts/discover.php --check   # exit code 1 when the facts are out of date, for CI
+```
+
+When your config is not in the code, the content types, fields and other config rows are "not known". The setup then reads them from the running site, see step 1 in [SKILL.md](skills/drupal-agents-setup/SKILL.md).
+
+What can differ between two runs is the wording of the proposed rules and of `docs/agents/site.md`, because an agent writes them. So no proposal gets into `AGENTS.md` before you choose it.
 
 ## Why a short file
 
@@ -58,10 +114,10 @@ Claude Code recommends [under 200 lines](https://code.claude.com/docs/en/memory)
 This tool writes a file too, so it follows that result:
 
 - **Rules from people.** The setup asks you for what the code does not show: how you deploy, what breaks often, what an agent must never do.
-- **Commands that ran.** Each command was run in your project first. Agents often get them wrong for Drupal 12 and Drush 15. When the site cannot run, the report says so.
-- **No overview.** What an agent sees with one look at the code or config stays out.
+- **Commands that ran.** The script takes them from your project, with the right form for Drupal 12 and Drush 15. The agent then runs each one that changes no data, and the report names those it did not run.
+- **Details on demand.** Fields, hooks and templates are in a second file. An agent reads it when it needs them, not in every session.
 
-We have not measured yet how much such a file helps on Drupal tasks. Read it before you commit it, and delete each line you would not miss.
+We have not measured yet how much such a file helps on Drupal tasks. Read it before you commit it, and delete each rule you would not miss.
 
 You can still use the template by hand: [AGENTS-TEMPLATE.md](AGENTS-TEMPLATE.md). The old template stays in the history at [`99a997b`](https://github.com/droptica/drupal-agents-md/blob/99a997b/AGENTS-TEMPLATE.md).
 

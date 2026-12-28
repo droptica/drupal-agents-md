@@ -56,7 +56,8 @@ for file in ROOT.rglob("*.md"):
         continue
     text = file.read_text(encoding="utf-8")
     name = file.relative_to(ROOT)
-    check("\u2014" not in text, f"{name}: em dash")
+    # The generated facts quote descriptions from the project.
+    check("\u2014" not in text or name.name == "project-facts.md", f"{name}: em dash")
     check(text.count("```") % 2 == 0, f"{name}: a code block is not closed")
     for target in re.findall(r"\]\((?!https?:|#)([^)#]+)", text):
         check((file.parent / target).exists(), f"{name}: broken link {target}")
@@ -90,6 +91,55 @@ check(multisite.returncode == 0 and "Warning" not in multisite.stdout + multisit
       f"discover.php failed on the multisite: {multisite.stderr}")
 for fact in (ROOT / "tests/fixture-multisite-expected.txt").read_text(encoding="utf-8").splitlines():
     check(fact in multisite.stdout.splitlines(), f"discover.php does not print for the multisite: {fact}")
+
+rows = re.findall(r"^\| (\d+) \| ([^|]+) \|", result.stdout, re.M)
+listed = re.findall(r"^(\d+)\. (.+)$", readme, re.M)
+check(len(rows) > 30 and rows == [(number, label) for number, label in listed],
+      "the checklist in README.md differs from the one that discover.php prints")
+check(re.findall(r"^\| (\d+) \| ([^|]+) \|", multisite.stdout, re.M) == rows,
+      "the checklist has other rows on the multisite")
+
+
+def discover(project, *options):
+    return subprocess.run(["php", str(SETUP / "scripts/discover.php"), *options, str(project)],
+                          capture_output=True, text=True)
+
+
+# The same project must give the same files, also when the files were created in
+# another order, which changes the order in which PHP lists a directory.
+for name in ("fixture", "fixture-multisite"):
+    written = []
+    for reverse in (False, True):
+        with tempfile.TemporaryDirectory() as copy:
+            source = ROOT / "tests" / name
+            for file in sorted(source.rglob("*"), reverse=reverse):
+                if file.is_file():
+                    target = pathlib.Path(copy) / file.relative_to(source)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(file, target)
+            agents = pathlib.Path(copy) / "AGENTS.md"
+            facts = pathlib.Path(copy) / "docs/agents/project-facts.md"
+            check(discover(copy, "--check").returncode == 1, f"{name}: --check passes without the files")
+            check(discover(copy, "--write").returncode == 0, f"{name}: --write failed")
+            written.append((agents.read_text(encoding="utf-8"), facts.read_text(encoding="utf-8")))
+            check(discover(copy, "--check").returncode == 0, f"{name}: --check fails after --write")
+            check("s3cret" not in "".join(written[-1]), f"{name}: --write writes a secret")
+
+            agents.write_text(agents.read_text(encoding="utf-8") + "\n- A rule of the team\n", encoding="utf-8")
+            next(pathlib.Path(copy).rglob("node.type.page.yml")).with_name("node.type.news.yml").touch()
+            check(discover(copy, "--check").returncode == 1, f"{name}: --check misses a new content type")
+            discover(copy, "--write")
+            text = agents.read_text(encoding="utf-8")
+            check("- A rule of the team" in text and "news" in text and text.count("drupal-facts:start") == 1,
+                  f"{name}: --write loses a rule, or does not update the block")
+            agents.write_text("# AGENTS.md\n\n## Rules\n\n- An old rule\n", encoding="utf-8")
+            discover(copy, "--write")
+            check(agents.read_text(encoding="utf-8").endswith("<!-- drupal-facts:end -->\n\n## Rules\n\n- An old rule\n"),
+                  f"{name}: --write changes an AGENTS.md that has no block yet")
+            agents.write_text("<!-- drupal-facts:start -->\n- A rule\n", encoding="utf-8")
+            check(discover(copy, "--write").returncode == 2 and "- A rule" in agents.read_text(encoding="utf-8"),
+                  f"{name}: --write accepts a block without an end")
+    check(written[0] == written[1], f"{name}: two runs on the same project give different files")
 
 for problem in problems:
     print(f"FAIL  {problem}")

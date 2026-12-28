@@ -1,0 +1,5 @@
+<?php
+
+function shop_preprocess_node(array &$variables) {}
+
+function shop_theme_suggestions_node_alter(array &$suggestions) {}

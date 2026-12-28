@@ -4,11 +4,17 @@
 - Web root: docroot
 - DDEV type and PHP: drupal12, PHP 8.5
 - Project DDEV commands: ddev check (Run all checks)
-- PHPUnit: 12.5.51, config: none
-- Exported config: config/sync (5 files)
+- PHPUnit: 12.5, config: none
+- Exported config: config/sync
 - Default theme: shop
 - Content types (2): page, product
 - docroot/modules/custom/shop_prices: Imports prices from the ERP. | core ^12 | tests: Kernel
 - docroot/themes/custom/shop: core ^12 | no PHPUnit tests | 1 SDC | npm scripts: build
 - Direct requirements (1): token
 - Patched packages: drupal/token
+- node.product: field_photo (entity_reference to media)
+- shop_prices: entity types: shop_price (content) | hooks: form_node_form_alter, node_presave, shop_price_insert | plugins: QueueWorker: PriceImport | routes: /admin/prices/import | HTTP client in: src/Plugin/QueueWorker/PriceImport.php
+- shop: default theme | base theme none | templates: templates/node (1) | libraries: none | SDC: card | suggestions: theme_suggestions_node_alter | preprocess: preprocess_node
+| 21 | Custom entity types | shop_price (content) |
+| 27 | AI modules | none |
+1. docroot/modules/custom/shop_prices: hooks that change behaviour, queue workers, an HTTP client, entity types
