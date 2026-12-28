@@ -4,4 +4,5 @@ php_version: "8.5"
 additional_hostnames:
   - shop.brands
   - jobs.brands
+  - blog.brands
 additional_fqdns: []

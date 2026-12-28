@@ -50,13 +50,13 @@ Then ask the user, in one message, only what you could not find. Number the ques
 4. Which mistakes do new developers make here?
 5. What must an agent never do here?
 
-When nobody can answer now, for example in `claude -p` or `codex exec`, continue with your guesses. List each one as "unconfirmed" in your report, not in the files.
+When nobody can answer now, for example in `claude -p` or `codex exec`, continue with your best guess and list it as "unconfirmed" in your report. The files get only what the code or the running site shows. A guess written as a fact misleads every later session.
 
 ## 3. Write AGENTS.md
 
 Start from [assets/AGENTS-TEMPLATE.md](assets/AGENTS-TEMPLATE.md) and follow its SETUP comments. Remove whole sections that do not apply.
 
-When the project has an `AGENTS.md` already, edit it: keep its project rules, correct what is wrong, cut what the code shows. Show the user the list of removed lines.
+When the project has an `AGENTS.md` already, edit it: keep its project rules, correct what is wrong, cut what the code shows. Show the user the list of removed lines. Move a log or documentation that is still worth reading to a file in `docs/` with its full text. A note that it is in the Git history is not enough, because nobody will find it there.
 
 Write for everyone who clones the repository:
 
@@ -80,7 +80,7 @@ When the site does not run, say so, and leave this file out. An unchecked map is
 
 ## 5. Prove it
 
-1. Run every command in `AGENTS.md` once, also `ddev start` and the cache rebuild, and note the exit code. A command that you did not run does not stay in the file. Correct or delete each one that fails. For a test or lint command, old failures are fine; a missing tool or config is not.
+1. Run every command in `AGENTS.md` once, also `ddev start` and the cache rebuild, and note the exit code. A command that you did not run does not stay in the file. When the site cannot run here, check instead that each command exists in `composer.json`, `vendor/bin` or `.ddev/commands`, and say in the report that none of them was run. Correct or delete each one that fails. For a test or lint command, old failures are fine; a missing tool or config is not.
 2. Check for leftovers. This must print nothing:
 
    ```bash

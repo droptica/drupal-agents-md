@@ -117,7 +117,7 @@ function config_dir(string $expression, string $web): string {
  * Collects what the code says about one directory in sites/.
  */
 function read_site(string $dir, string $web): array {
-  $site = ['sync' => '', 'file' => '', 'dirs' => [], 'splits' => []];
+  $site = ['sync' => '', 'file' => '', 'dirs' => [], 'splits' => [], 'conditional' => []];
   $files = glob("$dir/settings*.php") ?: [];
   // DDEV and local files hold fallbacks, so settings.php has the last word.
   usort($files, static fn($a, $b) => [basename($a) === 'settings.php', $a] <=> [basename($b) === 'settings.php', $b]);
@@ -127,14 +127,21 @@ function read_site(string $dir, string $web): array {
       $site['sync'] = end($matches[1]);
       $site['file'] = basename($file);
     }
-    if (preg_match_all('/\$config\[.config_split\.config_split\.(\w+).\]\[.status.\]\s*=\s*TRUE/i', $code, $matches)) {
-      $site['splits'] = array_merge($site['splits'], $matches[1]);
+    if (preg_match_all('/\$config\[.config_split\.config_split\.(\w+).\]\[.status.\]\s*=\s*TRUE/i', $code, $matches, PREG_OFFSET_CAPTURE)) {
+      foreach ($matches[1] as [$split, $offset]) {
+        // Inside braces means a condition, such as "only on DDEV".
+        $before = substr($code, 0, $offset);
+        $site[substr_count($before, '{') > substr_count($before, '}') ? 'conditional' : 'splits'][] = $split;
+      }
     }
   }
   $sync = config_dir($site['sync'], $web);
   if ($sync !== '') {
     $site['dirs'][] = $sync;
-    foreach (array_unique($site['splits']) as $split) {
+    foreach (['splits', 'conditional'] as $key) {
+      $site[$key] = array_values(array_unique(array_filter($site[$key], static fn($split) => is_file("$sync/config_split.config_split.$split.yml"))));
+    }
+    foreach ($site['splits'] as $split) {
       $folder = yaml_value("$sync/config_split.config_split.$split.yml", 'folder');
       $folder = $folder === '' ? '' : config_dir("'$folder'", $web);
       if ($folder !== '') {
@@ -149,9 +156,10 @@ function read_site(string $dir, string $web): array {
  * Reads the facts of one site from its sync directory and its active splits.
  */
 function read_config(array $site, array $prefixes): array {
+  $files = [];
   $facts = ['files' => 0, 'modules' => [], 'profile' => '', 'theme' => '', 'admin' => '', 'langcode' => '', 'found' => FALSE, 'ids' => array_fill_keys(array_keys($prefixes), [])];
   foreach ($site['dirs'] as $dir) {
-    $facts['files'] += count(glob("$dir/*.yml") ?: []);
+    $files = array_unique(array_merge($files, array_map('basename', glob("$dir/*.yml") ?: [])));
     if (is_file("$dir/core.extension.yml")) {
       $facts['found'] = TRUE;
       foreach (['module', 'theme'] as $key) {
@@ -172,6 +180,7 @@ function read_config(array $site, array $prefixes): array {
       $facts['modules'] = array_merge($facts['modules'], yaml_items($site['dirs'][0] . "/config_split.config_split.$split.yml", $key));
     }
   }
+  $facts['files'] = count($files);
   $facts['ids']['Languages'] = array_values(array_diff($facts['ids']['Languages'], ['und', 'zxx']));
   return $facts;
 }
@@ -226,7 +235,7 @@ if ($drush !== '' && is_file('.ddev/config.yaml')) {
 $core = $locked['drupal/core'] ?? '0';
 if ($multisite && $drush !== '') {
   $option = (int) $drush >= 14 ? '--url' : '--uri';
-  fact('Site CLI', "$cli $option=SITE. MULTISITE: without $option, or with an unknown SITE, the command runs on another site and shows no error");
+  fact('Site CLI', "$cli $option=SITE. MULTISITE: an unknown SITE gives no error, the command runs on another site. Without $option it runs on " . ($option === '--uri' && is_file('.ddev/config.yaml') ? 'the site of the main DDEV host, ' . (yaml_value('.ddev/config.yaml', 'name') ?: basename($root)) . '.ddev.site' : 'the fallback, sites/default'));
   if ($option === '--url' && (version_compare($core, '11.5.2', '<') || (version_compare($core, '12.0.0-dev', '>=') && version_compare($core, '12.0.2', '<')))) {
     fact('WARNING', "`dr --url` in core $core does not select the site, every command runs on sites/default. Read references/multisite.md in this skill");
   }
@@ -311,6 +320,19 @@ if ($multisite) {
     $hosts = array_merge($hosts, yaml_items('.ddev/config.yaml', 'additional_fqdns'));
     fact('DDEV hosts', $hosts);
   }
+  // Many projects build $sites from an array of their own. There the directory
+  // name usually comes just before its hosts.
+  $guessed = [];
+  $last = '';
+  preg_match_all('/([\'"])([^\'"]+)\1/', php_code("$web/sites/sites.php"), $matches);
+  foreach ($matches[2] as $string) {
+    if (in_array($string, $site_dirs, TRUE)) {
+      $last = $string;
+    }
+    elseif ($last !== '' && in_array($string, $hosts, TRUE)) {
+      $guessed[$last][] = "$string (from an array in sites.php, check it)";
+    }
+  }
   foreach ($site_dirs as $name) {
     $site = read_site("$web/sites/$name", $web);
     $data = read_config($site, $prefixes);
@@ -324,10 +346,23 @@ if ($multisite) {
     }
     $sites[$name] = $data;
     $local = array_values(array_intersect($static[$name] ?? [], $hosts));
-    $notes = ['host ' . (implode(', ', $local ?: $static[$name] ?? []) ?: ($name === 'default' ? 'each one without a site of its own' : (in_array($name, $hosts, TRUE) ? $name : 'not found, read sites.php')))];
+    $notes = ['host ' . (implode(', ', $local ?: $static[$name] ?? $guessed[$name] ?? []) ?: ($name === 'default' ? 'each one without a site of its own' : (in_array($name, $hosts, TRUE) ? $name : 'not found, read sites.php')))];
     $notes[] = $site['dirs'] ? 'config ' . implode(' + ', $site['dirs']) . " ($data[files] files)" : 'no exported config, sync path ' . ($site['sync'] ?: 'not set');
     if ($site['splits']) {
-      $notes[] = 'splits turned on in settings: ' . implode(', ', array_unique($site['splits']));
+      $notes[] = 'splits turned on in settings: ' . implode(', ', $site['splits']);
+    }
+    if ($site['conditional']) {
+      $notes[] = 'splits turned on under a condition, not counted here: ' . implode(', ', $site['conditional']);
+    }
+    $dead = [];
+    foreach ($data['ids']['Config splits'] as $split) {
+      $folder = yaml_value($site['dirs'][0] . "/config_split.config_split.$split.yml", 'folder');
+      if ($folder !== '' && config_dir("'$folder'", $web) === '') {
+        $dead[] = $split;
+      }
+    }
+    if ($dead) {
+      $notes[] = 'splits whose folder does not exist: ' . implode(', ', $dead);
     }
     if ($data['found']) {
       $notes[] = 'profile ' . ($data['profile'] ?: 'none');

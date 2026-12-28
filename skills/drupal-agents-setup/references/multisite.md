@@ -19,7 +19,12 @@ Prove it for every site, and once with a name that does not exist:
 ddev drush --uri=SITE php:eval 'echo \Drupal::getContainer()->getParameter("site.path"), PHP_EOL;'
 ```
 
-The unknown name prints a site too. That is why `AGENTS.md` needs the exact names. Also note which site answers without the option.
+The unknown name prints a site too. That is why `AGENTS.md` needs the exact names. Then run it without the option:
+
+- `ddev drush` uses the main DDEV host, because DDEV sets `DRUSH_OPTIONS_URI`. That is often a real site, not `sites/default`.
+- `ddev dr` and a Drush outside DDEV use the fallback, `sites/default`.
+
+When the site does not run, write only "a command without the site runs on the wrong one".
 
 **When `dr --url` always prints `sites/default`**, core has the bug from [issue 3638000](https://www.drupal.org/project/drupal/issues/3638000). It is in 11.5.1, 12.0.1 and older. The fix is in the 11.5.x and 12.0.x branches since 2026-12-22. Until the project has it, use the variable below. Core marks it as internal and later removes it, so go back to `--url` after the update:
 
@@ -33,7 +38,7 @@ For `user:login` add `--url=SITE_URL` as well.
 
 ## 2. Check what the script cannot see
 
-- `sites.php` can build its list in code, for example per environment. Read it when the script says "host not found".
+- `sites.php` can build its list in code, for example per environment. Read it when the script says "host not found" or "check it".
 - Drupal also matches the end of a host. An unknown subdomain of a known host opens that site.
 - Read how deploy and cron treat the sites: one line per site, a loop, or some sites missing.
 - An old `AGENTS.md` can name Drush aliases or config directories that no longer exist. Check them before you copy them.
@@ -46,7 +51,7 @@ Add this section after "Stack", with one row per site:
 ```markdown
 ## Sites
 
-This is a multisite. Every site command needs the site: `[ddev drush --uri=SITE]`. Without it the command runs on `[site]`. A wrong name gives no error.
+This is a multisite. Every site command needs the site: `[ddev drush --uri=SITE]`. Without it the command runs on `[site that you saw]`. A wrong name gives no error.
 
 | SITE | What it is | Local URL | Config |
 |---|---|---|---|
