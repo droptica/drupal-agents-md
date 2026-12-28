@@ -13,7 +13,7 @@
 - Direct requirements (1): token
 - Patched packages: drupal/token
 - node.product: field_photo (entity_reference to media)
-- shop_prices: entity types: shop_price (content) | hooks: form_node_form_alter, node_presave, shop_price_insert | plugins: QueueWorker: PriceImport | routes: /admin/prices/import | HTTP client in: src/Plugin/QueueWorker/PriceImport.php
+- shop_prices: entity types: shop_price (content) | hooks: file_download, form_node_form_alter, node_presave, shop_price_insert | plugins: QueueWorker: PriceImport | routes: /admin/prices/import | HTTP client in: src/Plugin/QueueWorker/PriceImport.php
 - shop: default theme | base theme none | templates: templates/node (1) | libraries: none | SDC: card | suggestions: theme_suggestions_node_alter | preprocess: preprocess_node
 | 22 | Custom entity types | shop_price (content) |
 | 28 | AI modules | none |

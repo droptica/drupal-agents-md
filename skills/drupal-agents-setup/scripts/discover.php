@@ -26,6 +26,32 @@ const BLOCK_START = '<!-- drupal-facts:start. Written by discover.php --write. D
 const BLOCK_END = '<!-- drupal-facts:end -->';
 const LIVE = 'exported from the running site';
 
+// Hooks from the *.api.php files of Drupal 11 and 12 that the patterns in
+// read_extension() do not match.
+const CORE_HOOKS = [
+  'block_access', 'cache_flush', 'config_translation_info',
+  'default_admin_content_form_ignore_form_ids', 'default_admin_content_form_routes',
+  'entity_bundle_create', 'entity_bundle_delete', 'entity_bundle_info', 'entity_duplicate',
+  'entity_extra_field_info', 'entity_field_storage_info', 'entity_field_values_init',
+  'entity_operation', 'entity_preload', 'entity_prepare_form', 'entity_prepare_view',
+  'entity_revision_create', 'entity_revision_delete', 'entity_storage_load',
+  'entity_translation_create', 'entity_translation_delete', 'entity_translation_insert',
+  'entity_type_build', 'extension', 'field_formatter_third_party_settings_form',
+  'field_info_max_weight', 'field_purge_field', 'field_purge_field_storage',
+  'field_storage_config_update_forbid', 'field_views_data',
+  'field_widget_third_party_settings_form', 'file_copy', 'file_download', 'file_move',
+  'filetransfer_info', 'filter_format_disable', 'hook_info', 'image_style_flush', 'install_tasks',
+  'js_settings_build', 'jsonapi_entity_field_filter_access', 'jsonapi_entity_filter_access',
+  'language_types_info', 'library_info_build', 'migrate_prepare_row', 'module_preinstall',
+  'module_preuninstall', 'navigation_content_top', 'navigation_defaults', 'node_search_ranking',
+  'node_search_result', 'node_update_index', 'ranking', 'rebuild', 'removed_post_updates',
+  'render_template', 'runtime_requirements', 'search_preprocess', 'shortcut_default_set',
+  'themes_installed', 'themes_uninstalled', 'toolbar', 'update_dependencies', 'update_last_removed',
+  'update_requirements', 'updater_info', 'verify_update_archive', 'views_analyze',
+  'views_form_substitutions', 'views_invalidate_cache', 'views_post_build', 'views_post_execute',
+  'views_post_render',
+];
+
 function stop(string $message): void {
   fwrite(STDERR, "$message\n");
   exit(2);
@@ -163,7 +189,7 @@ function read_extension(string $name, string $dir, array $extension_dirs, array 
           if (preg_match('/^(?:update_\d+|post_update_\w+|deploy_\w+)$/', $hook)) {
             $facts['updates'][] = $hook;
           }
-          elseif (preg_match($known_hooks, $hook) || strpos($hook, 'preprocess') === 0) {
+          elseif (preg_match($known_hooks, $hook) || in_array($hook, CORE_HOOKS, TRUE) || strpos($hook, 'preprocess') === 0) {
             $found[] = $hook;
           }
         }
@@ -984,6 +1010,11 @@ foreach (['PHPCS' => ['phpcs', ''], 'PHPStan' => ['phpstan', ' analyse'], 'PHPUn
   if (isset($commands[$name])) {
     continue;
   }
+  // Core brings PHPUnit along. Without tests it ends with exit code 0, which
+  // looks like a pass.
+  if ($tool === 'PHPUnit' && empty($quality[$tool]) && !array_filter($custom, static fn($extension) => glob("$extension[dir]/tests/src/*", GLOB_ONLYDIR))) {
+    continue;
+  }
   if (isset($quality[$tool], $locked[$tools[$tool][0]])) {
     if ($tool === 'PHPUnit' && !$quality[$tool]) {
       $arguments = ' -c ' . ($web === '.' ? '' : "$web/") . 'core';
@@ -1003,7 +1034,7 @@ foreach ($themes as $theme) {
   }
 }
 foreach ($commands as $name => $text) {
-  $table[] = ["ddev $name", preg_match('/^ddev \S+ \((.*)\)$/', $text, $match) ? $match[1] : 'project command'];
+  $table[] = ["ddev $name", preg_match('/^ddev \S+ \((.*)\)$/', $text, $match) ? $match[1] : 'project command without a description, read it in .ddev/commands/ first'];
 }
 
 $block = [BLOCK_START, '', '## Stack', ''];

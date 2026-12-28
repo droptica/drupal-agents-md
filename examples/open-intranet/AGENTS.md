@@ -22,7 +22,7 @@ ddev drush updatedb       # run the update hooks
 ddev phpcs                # Run Drupal phpcs on custom code (optional path args)
 ddev phpstan              # Run Drupal phpstan (level 2) on custom code (optional path args)
 ddev phpunit              # Run PHPUnit for custom code against a dedicated MariaDB database
-ddev theme                # project command
+ddev theme                # project command without a description, read it in .ddev/commands/ first
 ```
 
 ## Where things are

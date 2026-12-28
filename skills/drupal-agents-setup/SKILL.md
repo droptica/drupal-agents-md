@@ -16,9 +16,9 @@ A script finds and writes the facts, so they are the same on every run. You add 
 | `AGENTS.md`, the rest, under 120 lines in total | you | Project rules that the user accepted, and the Drupal rules of the template |
 | `docs/agents/site.md` | you | Roles, key pages and traps of the running site |
 
-Write no other file, apart from `CLAUDE.md` in step 3. Questions, proposals and results go in your final answer. Never edit what the script writes. When a fact is false or a command fails, write one line with the proof in a section "Corrections" after the facts block. That section holds nothing else.
+Write no other file, apart from `CLAUDE.md` in step 3. Questions, proposals and results go in your final answer. Never edit what the script writes. When a fact is false or a command fails, write one line with the proof in a section "Corrections" after the facts block. A true fact with more to say is a proposal. A problem of this one run, such as a blocked tool or no network, goes in your final answer.
 
-**Unattended.** When the prompt says `unattended`, or you run in `claude -p` or `codex exec`, nobody can answer. Then do not stop in steps 2 and 4. Do all steps in one go, add no rule to "Project rules", delete that section when it is empty, and put the questions and proposals in your final answer.
+**Unattended.** When the prompt says `unattended`, or you run in `claude -p` or `codex exec`, nobody can answer. Then do not stop in steps 2 and 4. Do all steps in one go, add no rule to "Project rules", delete that section when it is empty, and put the checklist table, the questions and the proposals in your final answer.
 
 ## 1. Run the checklist
 
@@ -74,11 +74,11 @@ A line in `AGENTS.md` is for everyone who clones the project. Leave out what bel
 
 ## 5. Write docs/agents/site.md
 
-Use the running site. Record only what you opened yourself: roles and how to log in as each, 5 to 10 key pages with what a healthy page shows, test data that is safe to edit, and what misled you. Never write a password or a login link. When the site does not run, say so and leave this file out.
+Use the running site. Record only what you opened yourself: roles and how to log in as each, 5 to 10 key pages with what a healthy page shows, test data that is safe to edit, and what misled you. Before you write that something is missing or left behind, look for it in the database or the code. Never write a password or a login link. When the site does not run, say so and leave this file out.
 
 ## 6. Prove it
 
-1. Run the commands in `AGENTS.md` once and note the exit codes. Do not run a command that replaces a database or files, writes config or updates packages, such as `config:export`, `updatedb`, `composer install` or a project command that imports data. Read those or run them with `--help`, and say so in the report. When no site runs, check that each command exists.
+1. Run the commands in `AGENTS.md` once and note the exit codes. Do not run a command that replaces a database or files, writes config, installs or updates packages, such as `config:export`, `updatedb`, `composer install`, `npm install` or a project command that imports data. Read those or run them with `--help`, and say so in the report. When no site runs, check that each command exists.
 2. `grep -nE 'SETUP|\[[A-Z_]{3,}\]|\| ddev dr\]' AGENTS.md` prints nothing.
 3. `wc -l AGENTS.md` shows 120 or less.
 4. The script with `--check` instead of `--write` says "The facts match the project".
