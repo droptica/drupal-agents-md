@@ -1,0 +1,7 @@
+name: brands
+type: drupal12
+php_version: "8.5"
+additional_hostnames:
+  - shop.brands
+  - jobs.brands
+additional_fqdns: []

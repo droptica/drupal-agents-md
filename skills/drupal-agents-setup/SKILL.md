@@ -32,6 +32,8 @@ When the config is not in the code, read the content model from the running site
 
 `<cli>` is `ddev drush` with Drush 13 and `ddev dr` with Drush 15.
 
+On a multisite the script prints a "Sites" section. Then also follow [references/multisite.md](references/multisite.md).
+
 Then read what the script lists under "Agent files already here", the README, and the CI file. An existing `AGENTS.md` or `CLAUDE.md` holds decisions people made. Collect its project rules, and change nothing yet.
 
 Done when you can name the core version, the site CLI, the config directory and each custom module, or say which of them does not exist. When a module has two copies, find out which one people edit and write that down.

@@ -10,6 +10,8 @@ One group of packages per commit, and a check after each. Then a failure has one
 
 `<cli>` is the site CLI from `AGENTS.md`: `ddev drush` with Drush 13, `ddev dr` with Drush 15.
 
+On a multisite it includes the site, as `AGENTS.md` shows: `ddev drush --uri=SITE`. The code is shared, the databases are not: run the baseline, `updatedb`, `cache:rebuild`, `config:export` and the check on every site before you commit.
+
 ## 1. Start clean
 
 ```bash

@@ -1,0 +1,5 @@
+id: shop_common
+folder: ../config/shop_common
+module:
+  dblog: 0
+theme: {  }

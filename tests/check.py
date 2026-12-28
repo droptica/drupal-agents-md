@@ -83,6 +83,14 @@ with tempfile.TemporaryDirectory() as copy:
 check("base_field_override" not in result.stdout and "- config/sync:" not in result.stdout,
       "discover.php lists a config file as custom code")
 
+multisite = subprocess.run(
+    ["php", str(SETUP / "scripts/discover.php"), str(ROOT / "tests/fixture-multisite")],
+    capture_output=True, text=True)
+check(multisite.returncode == 0 and "Warning" not in multisite.stdout + multisite.stderr,
+      f"discover.php failed on the multisite: {multisite.stderr}")
+for fact in (ROOT / "tests/fixture-multisite-expected.txt").read_text(encoding="utf-8").splitlines():
+    check(fact in multisite.stdout.splitlines(), f"discover.php does not print for the multisite: {fact}")
+
 for problem in problems:
     print(f"FAIL  {problem}")
 print(f"{len(skills)} skills, {descriptions} characters of descriptions, {len(problems)} problems")

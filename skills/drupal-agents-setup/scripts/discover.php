@@ -58,6 +58,23 @@ function fact(string $label, $value): void {
 }
 
 /**
+ * Reads the items of one top-level YAML list or map, inline or one per line.
+ */
+function yaml_items(string $file, string $key): array {
+  if (!is_file($file) || !preg_match('/^' . preg_quote($key, '/') . ':[ \t]*(.*)\n((?:[ \t]+.*\n|-.*\n|[ \t]*\n)*)/m', file_get_contents($file) . "\n", $match)) {
+    return [];
+  }
+  if (preg_match('/^\[(.*)\]/', $match[1], $inline)) {
+    $items = explode(',', $inline[1]);
+  }
+  else {
+    preg_match_all('/^[ \t]*(?:-[ \t]+([^#\n]+)|([\w.]+):.*)$/m', $match[2], $found);
+    $items = array_map(static fn($item, $map_key) => $item !== '' ? $item : $map_key, $found[1], $found[2]);
+  }
+  return array_values(array_filter(array_map(static fn($item) => trim($item, " \t'\""), $items), 'strlen'));
+}
+
+/**
  * Lists the variable part of config names, such as bundles.
  */
 function config_ids(string $dir, string $prefix): array {
@@ -66,6 +83,97 @@ function config_ids(string $dir, string $prefix): array {
     $ids[] = substr(basename($file, '.yml'), strlen($prefix));
   }
   return $ids;
+}
+
+/**
+ * Reads a PHP file without its comments, so that disabled lines do not count.
+ */
+function php_code(string $file): string {
+  $code = '';
+  foreach (is_file($file) ? token_get_all((string) file_get_contents($file)) : [] as $token) {
+    if (!is_array($token)) {
+      $code .= $token;
+    }
+    elseif (!in_array($token[0], [T_COMMENT, T_DOC_COMMENT], TRUE)) {
+      $code .= $token[1];
+    }
+  }
+  return $code;
+}
+
+/**
+ * Resolves a config path from settings.php. Drupal reads it from the web root.
+ */
+function config_dir(string $expression, string $web): string {
+  if (!preg_match('/[\'"]([^\'"]+)[\'"]\s*$/', $expression, $match)) {
+    return '';
+  }
+  $dir = $match[1][0] === '/' ? ltrim($match[1], '/') : "$web/$match[1]";
+  $real = realpath($dir);
+  return $real ? str_replace(getcwd() . '/', '', $real) : '';
+}
+
+/**
+ * Collects what the code says about one directory in sites/.
+ */
+function read_site(string $dir, string $web): array {
+  $site = ['sync' => '', 'file' => '', 'dirs' => [], 'splits' => []];
+  $files = glob("$dir/settings*.php") ?: [];
+  // DDEV and local files hold fallbacks, so settings.php has the last word.
+  usort($files, static fn($a, $b) => [basename($a) === 'settings.php', $a] <=> [basename($b) === 'settings.php', $b]);
+  foreach ($files as $file) {
+    $code = php_code($file);
+    if (preg_match_all('/\$settings\[.config_sync_directory.\]\s*=\s*(.+?);/', $code, $matches)) {
+      $site['sync'] = end($matches[1]);
+      $site['file'] = basename($file);
+    }
+    if (preg_match_all('/\$config\[.config_split\.config_split\.(\w+).\]\[.status.\]\s*=\s*TRUE/i', $code, $matches)) {
+      $site['splits'] = array_merge($site['splits'], $matches[1]);
+    }
+  }
+  $sync = config_dir($site['sync'], $web);
+  if ($sync !== '') {
+    $site['dirs'][] = $sync;
+    foreach (array_unique($site['splits']) as $split) {
+      $folder = yaml_value("$sync/config_split.config_split.$split.yml", 'folder');
+      $folder = $folder === '' ? '' : config_dir("'$folder'", $web);
+      if ($folder !== '') {
+        $site['dirs'][] = $folder;
+      }
+    }
+  }
+  return $site;
+}
+
+/**
+ * Reads the facts of one site from its sync directory and its active splits.
+ */
+function read_config(array $site, array $prefixes): array {
+  $facts = ['files' => 0, 'modules' => [], 'profile' => '', 'theme' => '', 'admin' => '', 'langcode' => '', 'found' => FALSE, 'ids' => array_fill_keys(array_keys($prefixes), [])];
+  foreach ($site['dirs'] as $dir) {
+    $facts['files'] += count(glob("$dir/*.yml") ?: []);
+    if (is_file("$dir/core.extension.yml")) {
+      $facts['found'] = TRUE;
+      foreach (['module', 'theme'] as $key) {
+        $facts['modules'] = array_merge($facts['modules'], yaml_items("$dir/core.extension.yml", $key));
+      }
+    }
+    $facts['profile'] = yaml_value("$dir/core.extension.yml", 'profile') ?: $facts['profile'];
+    $facts['theme'] = yaml_value("$dir/system.theme.yml", 'default') ?: $facts['theme'];
+    $facts['admin'] = yaml_value("$dir/system.theme.yml", 'admin') ?: $facts['admin'];
+    $facts['langcode'] = yaml_value("$dir/system.site.yml", 'default_langcode') ?: $facts['langcode'];
+    foreach ($prefixes as $label => $prefix) {
+      $facts['ids'][$label] = array_values(array_unique(array_merge($facts['ids'][$label], config_ids($dir, $prefix))));
+      sort($facts['ids'][$label]);
+    }
+  }
+  foreach ($site['splits'] as $split) {
+    foreach (['module', 'theme'] as $key) {
+      $facts['modules'] = array_merge($facts['modules'], yaml_items($site['dirs'][0] . "/config_split.config_split.$split.yml", $key));
+    }
+  }
+  $facts['ids']['Languages'] = array_values(array_diff($facts['ids']['Languages'], ['und', 'zxx']));
+  return $facts;
 }
 
 function git(string $arguments): string {
@@ -92,6 +200,13 @@ if ($web === '' || $web === '.') {
   }
 }
 
+$site_dirs = [];
+foreach (glob("$web/sites/*/settings.php") ?: [] as $file) {
+  $site_dirs[] = basename(dirname($file));
+}
+// Drupal looks for other sites only when sites.php exists.
+$multisite = count($site_dirs) > 1 && is_file("$web/sites/sites.php");
+
 echo "# Project facts\n";
 
 section('Versions');
@@ -108,7 +223,17 @@ else {
 if ($drush !== '' && is_file('.ddev/config.yaml')) {
   $cli = str_replace('vendor/bin/', 'ddev ', $cli);
 }
-fact('Site CLI', $cli);
+$core = $locked['drupal/core'] ?? '0';
+if ($multisite && $drush !== '') {
+  $option = (int) $drush >= 14 ? '--url' : '--uri';
+  fact('Site CLI', "$cli $option=SITE. MULTISITE: without $option, or with an unknown SITE, the command runs on another site and shows no error");
+  if ($option === '--url' && (version_compare($core, '11.5.2', '<') || (version_compare($core, '12.0.0-dev', '>=') && version_compare($core, '12.0.2', '<')))) {
+    fact('WARNING', "`dr --url` in core $core does not select the site, every command runs on sites/default. Read references/multisite.md in this skill");
+  }
+}
+else {
+  fact('Site CLI', $cli);
+}
 fact('PHP in composer.json', $required['php'] ?? ($composer['config']['platform']['php'] ?? ''));
 fact('Web root', $web);
 
@@ -118,9 +243,12 @@ if (is_file('.ddev/config.yaml')) {
   fact('DDEV type and PHP', yaml_value('.ddev/config.yaml', 'type') . ', PHP ' . (yaml_value('.ddev/config.yaml', 'php_version') ?: 'default'));
   $commands = [];
   foreach (glob('.ddev/commands/*/*') ?: [] as $file) {
-    if (is_file($file) && !preg_match('/\.example$|README|^\./', basename($file)) && strpos((string) file_get_contents($file), '#ddev-generated') === FALSE) {
-      preg_match('/^## Description:\s*(.+)$/m', (string) file_get_contents($file), $match);
-      $commands[] = 'ddev ' . basename($file) . (isset($match[1]) ? ' (' . trim($match[1]) . ')' : '');
+    $code = is_file($file) ? trim((string) file_get_contents($file)) : '';
+    if ($code !== '' && !preg_match('/\.example$|README|^\./', basename($file)) && strpos($code, '#ddev-generated') === FALSE) {
+      preg_match('/^## Description:\s*(.+)$/m', $code, $match);
+      // DDEV takes the command name from "Usage", then from the file name.
+      $name = preg_match('/^## Usage:\s*(\S+)/m', $code, $usage) ? $usage[1] : basename($file);
+      $commands[] = "ddev $name" . (isset($match[1]) ? ' (' . trim($match[1]) . ')' : '');
     }
   }
   fact('Project DDEV commands', $commands);
@@ -152,64 +280,118 @@ foreach ($tools as $name => [$package, $files]) {
 }
 fact('Playwright or Cypress config', array_map('basename', array_merge(glob('playwright.config.*') ?: [], glob('cypress.config.*') ?: [])));
 fact('Composer scripts', array_keys($composer['scripts'] ?? []));
-fact('CI', array_merge(array_values(array_filter(['.gitlab-ci.yml', 'bitbucket-pipelines.yml', 'Jenkinsfile', 'azure-pipelines.yml', '.circleci/config.yml'], 'is_file')), glob('.github/workflows/*.y*ml') ?: []));
+fact('CI and deploy', array_merge(array_values(array_filter(['.gitlab-ci.yml', 'bitbucket-pipelines.yml', 'Jenkinsfile', 'azure-pipelines.yml', '.circleci/config.yml', '.platform.app.yaml', '.upsun/config.yaml', 'acquia-pipelines.yaml', 'pantheon.yml'], 'is_file')), glob('.github/workflows/*.y*ml') ?: []));
 
-section('Config');
-$sync = [];
-foreach (glob("$web/sites/*/settings*.php") ?: [] as $file) {
-  if (preg_match_all('/^\s*\$settings\[.config_sync_directory.\]\s*=\s*(.+?);/m', (string) file_get_contents($file), $matches)) {
-    foreach ($matches[1] as $expression) {
-      $sync[$expression] = basename(dirname($file)) . '/' . basename($file);
+$prefixes = [
+  'Content types' => 'node.type.',
+  'Paragraph types' => 'paragraphs.paragraphs_type.',
+  'Media types' => 'media.type.',
+  'Vocabularies' => 'taxonomy.vocabulary.',
+  'Languages' => 'language.entity.',
+  'Roles' => 'user.role.',
+  'Workflows' => 'workflows.workflow.',
+  'Config splits' => 'config_split.config_split.',
+  'Search indexes' => 'search_api.index.',
+];
+$sites = [];
+if ($multisite) {
+  section('Sites');
+  $static = [];
+  if (preg_match_all('/\$sites\[\s*[\'"]([^\'"]+)[\'"]\s*\]\s*=\s*[\'"]([^\'"]+)[\'"]/', php_code("$web/sites/sites.php"), $matches, PREG_SET_ORDER)) {
+    foreach ($matches as $match) {
+      $static[$match[2]][] = $match[1];
     }
   }
-}
-foreach ($sync as $expression => $file) {
-  fact("Sync path in $file", $expression);
-}
-$candidates = [];
-foreach (array_keys($sync) as $expression) {
-  if (preg_match('/[\'"]([^\'"]+)[\'"]\s*$/', $expression, $match)) {
-    $candidates[] = $match[1][0] === '/' ? ltrim($match[1], '/') : "$web/$match[1]";
+  $hosts = [];
+  if (is_file('.ddev/config.yaml')) {
+    $hosts[] = (yaml_value('.ddev/config.yaml', 'name') ?: basename($root)) . '.ddev.site';
+    foreach (yaml_items('.ddev/config.yaml', 'additional_hostnames') as $host) {
+      $hosts[] = "$host.ddev.site";
+    }
+    $hosts = array_merge($hosts, yaml_items('.ddev/config.yaml', 'additional_fqdns'));
+    fact('DDEV hosts', $hosts);
   }
-}
-$candidates = array_merge($candidates, ['config/sync', 'config/default', 'config', "$web/sites/default/config/sync"]);
-$config = '';
-foreach ($candidates as $candidate) {
-  if (is_file("$candidate/core.extension.yml")) {
-    $config = str_replace("$root/", '', (string) realpath($candidate));
-    break;
+  foreach ($site_dirs as $name) {
+    $site = read_site("$web/sites/$name", $web);
+    $data = read_config($site, $prefixes);
+    if ($name === 'default') {
+      fact($name, 'FALLBACK for each host that no other site matches | sync path ' . ($site['sync'] ?: 'not set'));
+      // A default site with its own config is a real site too.
+      $shared = array_filter($site_dirs, static fn($other) => $other !== 'default' && read_site("$web/sites/$other", $web)['sync'] === $site['sync']);
+      if (!$data['found'] || $shared) {
+        continue;
+      }
+    }
+    $sites[$name] = $data;
+    $local = array_values(array_intersect($static[$name] ?? [], $hosts));
+    $notes = ['host ' . (implode(', ', $local ?: $static[$name] ?? []) ?: ($name === 'default' ? 'each one without a site of its own' : (in_array($name, $hosts, TRUE) ? $name : 'not found, read sites.php')))];
+    $notes[] = $site['dirs'] ? 'config ' . implode(' + ', $site['dirs']) . " ($data[files] files)" : 'no exported config, sync path ' . ($site['sync'] ?: 'not set');
+    if ($site['splits']) {
+      $notes[] = 'splits turned on in settings: ' . implode(', ', array_unique($site['splits']));
+    }
+    if ($data['found']) {
+      $notes[] = 'profile ' . ($data['profile'] ?: 'none');
+      $notes[] = 'theme ' . ($data['theme'] ?: 'none') . ', admin ' . ($data['admin'] ?: 'same');
+      $notes[] = 'default language ' . ($data['langcode'] ?: 'unknown');
+    }
+    elseif ($site['dirs']) {
+      $notes[] = 'NO core.extension.yml, so the modules and bundles are not known';
+    }
+    fact($name, implode(' | ', $notes));
   }
-}
-if ($config === '') {
-  fact('Exported config', 'not found in the code. Read the bundles from the running site');
+
+  section('Content model by site');
+  $known = array_filter($sites, static fn($data) => $data['found']);
+  if (!$known) {
+    fact('Exported config', 'not found in the code. Read the bundles from each running site');
+  }
+  foreach (array_keys($prefixes) as $label) {
+    $where = [];
+    foreach ($known as $name => $data) {
+      foreach ($data['ids'][$label] as $id) {
+        $where[$id][] = $name;
+      }
+    }
+    $groups = [];
+    foreach ($where as $id => $names) {
+      $groups[count($names) === count($known) ? 'every site' : implode(' + ', $names)][] = $id;
+    }
+    foreach ($groups as $names => $ids) {
+      fact("$label on $names (" . count($ids) . ')', $ids);
+    }
+  }
 }
 else {
-  fact('Exported config', "$config (" . count(glob("$config/*.yml") ?: []) . ' files)');
-  fact('Default theme', yaml_value("$config/system.theme.yml", 'default'));
-  fact('Admin theme', yaml_value("$config/system.theme.yml", 'admin'));
-  $prefixes = [
-    'Content types' => 'node.type.',
-    'Paragraph types' => 'paragraphs.paragraphs_type.',
-    'Media types' => 'media.type.',
-    'Vocabularies' => 'taxonomy.vocabulary.',
-    'Languages' => 'language.entity.',
-    'Roles' => 'user.role.',
-    'Workflows' => 'workflows.workflow.',
-    'Config splits' => 'config_split.config_split.',
-    'Search indexes' => 'search_api.index.',
-  ];
-  foreach ($prefixes as $label => $prefix) {
-    $ids = config_ids($config, $prefix);
-    if ($ids) {
-      fact($label . ' (' . count($ids) . ')', $ids);
+  section('Config');
+  $name = in_array('default', $site_dirs, TRUE) || !$site_dirs ? 'default' : $site_dirs[0];
+  $site = read_site("$web/sites/$name", $web);
+  if ($site['sync'] !== '') {
+    fact("Sync path in $name/$site[file]", $site['sync']);
+  }
+  if (!is_file(($site['dirs'][0] ?? '') . '/core.extension.yml')) {
+    foreach (['config/sync', 'config/default', 'config', "$web/sites/default/config/sync"] as $candidate) {
+      if (is_file("$candidate/core.extension.yml")) {
+        $site['dirs'] = [$candidate];
+        break;
+      }
     }
   }
+  $data = read_config($site, $prefixes);
+  if (!$data['found']) {
+    fact('Exported config', 'not found in the code. Read the bundles from the running site');
+  }
+  else {
+    fact('Exported config', implode(' + ', $site['dirs']) . " ($data[files] files)");
+    fact('Default theme', $data['theme']);
+    fact('Admin theme', $data['admin']);
+    foreach ($data['ids'] as $label => $ids) {
+      if ($ids) {
+        fact($label . ' (' . count($ids) . ')', $ids);
+      }
+    }
+  }
+  fact('Site directories', $site_dirs);
 }
-$sites = [];
-foreach (glob("$web/sites/*/settings.php") ?: [] as $file) {
-  $sites[] = basename(dirname($file));
-}
-fact('Site directories', $sites);
 
 section('Custom code');
 // Projects keep custom code in other places than modules/custom too, so this
@@ -246,6 +428,10 @@ foreach ($extensions as $name => $dirs) {
     $notes[] = $description;
   }
   $notes[] = 'core ' . (yaml_value($info, 'core_version_requirement') ?: 'not declared');
+  if ($multisite && $known) {
+    $on = array_keys(array_filter($known, static fn($data) => in_array($name, $data['modules'], TRUE)));
+    $notes[] = 'on: ' . (count($on) === count($sites) ? 'every site' : (implode(', ', $on) ?: 'none'));
+  }
   $suites = array_map('basename', glob("$dir/tests/src/*", GLOB_ONLYDIR) ?: []);
   $notes[] = $suites ? 'tests: ' . implode('+', $suites) : 'no PHPUnit tests';
   if (is_dir("$dir/components")) {
@@ -293,7 +479,7 @@ foreach (array_filter(explode("\n", git('log -8 --no-merges --format=%s'))) as $
 }
 
 section('Agent files already here');
-fact('Instruction files', array_values(array_filter(['AGENTS.md', 'CLAUDE.md', 'CLAUDE.local.md', 'GEMINI.md', '.cursorrules', '.cursor/rules', '.github/copilot-instructions.md', "$web/AGENTS.md"], 'file_exists')));
+fact('Instruction files', array_values(array_filter(['AGENTS.md', 'CLAUDE.md', 'CLAUDE.local.md', '.claude/CLAUDE.md', 'GEMINI.md', '.cursorrules', '.cursor/rules', '.github/copilot-instructions.md', "$web/AGENTS.md"], 'file_exists')));
 $skills = [];
 foreach (glob('{.agents,.claude,.cursor}/skills/*/SKILL.md', GLOB_BRACE) ?: [] as $file) {
   $skills[basename(dirname($file))] = TRUE;

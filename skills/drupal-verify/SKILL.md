@@ -10,6 +10,8 @@ Passing tests and clean code are not proof that the site works. Use the feature 
 
 `<cli>` is the site CLI from `AGENTS.md`: `ddev drush` with Drush 13, `ddev dr` with Drush 15.
 
+On a multisite it includes the site, as `AGENTS.md` shows: `ddev drush --uri=SITE`. Verify on each site that the change touches, or name the sites you did not check.
+
 Read `docs/agents/site.md` when it exists. It lists roles, key pages and traps.
 
 ## 1. Check that the site can be judged

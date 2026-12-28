@@ -11,7 +11,7 @@
 - Site CLI: `[ddev drush | ddev dr]`
 <!-- SETUP: Drush 15 and Drupal 12 have no `drush` command. Use `ddev dr` there, `ddev drush` with Drush 13 and older. -->
 - Web root: `[web]/`. Exported config: `[config/sync]/`
-- Sites: [only for multisite: directory, domain, and the CLI option that selects each site]
+<!-- SETUP: On a multisite add the "Sites" section from references/multisite.md of the setup skill, and put the site option in every command below. -->
 
 ## Commands
 

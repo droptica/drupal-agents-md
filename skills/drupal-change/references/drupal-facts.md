@@ -17,6 +17,7 @@ Drupal 10 has had no support since December 2026. New custom code declares the m
 
 - Drush 15 has no working `drush` command. Its commands run through core's `vendor/bin/dr`, on DDEV `ddev dr`.
 - `updatedb`, `deploy` and `config:set` have no `-y` there. `--no-interaction` works in Drush 13 and 15.
+- Multisite: Drush 13 selects the site with `--uri`, `dr` with `--url`. Both fall back to another site without an error. In core up to 11.5.1 and 12.0.1 `dr --url` always uses `sites/default` ([issue 3638000](https://www.drupal.org/project/drupal/issues/3638000)); `DRUPAL_DEV_SITE_PATH=sites/SITE dr ...` works there, except for `cache:rebuild`.
 - `ddev dr user:login` prints a link to `localhost`. Add `--url=SITE_URL`.
 - These names work in both: `cache:rebuild`, `updatedb`, `updatedb:status`, `config:status`, `config:export`, `config:import`, `pm:install`, `pm:uninstall`, `user:login`, `watchdog:show`, `sql:query`, `php:eval`, `php:script`, `state:get`.
 - Gone in 15: `generate`, `pm:list`, `pm:security`, `site:install`, `core:requirements`, `field:*`, `locale:*`, `language:*`, `migrate:*`, `sql:sync` and site aliases. For security advisories use `composer audit`.
