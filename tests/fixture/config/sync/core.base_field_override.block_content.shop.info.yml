@@ -1,0 +1,7 @@
+langcode: en
+status: true
+id: block_content.shop.info
+field_name: info
+entity_type: block_content
+bundle: shop
+description: 'A brief description of your block.'

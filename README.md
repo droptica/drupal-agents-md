@@ -34,6 +34,14 @@ mkdir -p .claude && ln -s ../.agents/skills .claude/skills
 | Codex | `$drupal-agents-setup` |
 | Any other | `Read .agents/skills/drupal-agents-setup/SKILL.md and follow it.` |
 
+Codex runs commands in a sandbox that blocks Docker, so `ddev` needs your approval. In the interactive mode, approve the commands when it asks. `codex exec` cannot ask you, so allow them first in `~/.codex/rules/default.rules`, and only if you accept that they run outside the sandbox:
+
+```python
+prefix_rule(pattern = ["ddev", ["drush", "dr", "exec"]], decision = "allow")
+```
+
+A command with a redirect such as `> file` does not match a rule. See [Codex rules](https://learn.chatgpt.com/docs/agent-configuration/rules).
+
 **3.** Answer its questions, read the two files it wrote, and commit them with the skills. Your whole team then works with the same setup.
 
 See the result for a real project: [Open Intranet](examples/open-intranet/AGENTS.md).

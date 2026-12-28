@@ -5,7 +5,7 @@
 - DDEV type and PHP: drupal12, PHP 8.5
 - Project DDEV commands: ddev check (Run all checks)
 - PHPUnit: 12.5.51, config: none
-- Exported config: config/sync (4 files)
+- Exported config: config/sync (5 files)
 - Default theme: shop
 - Content types (2): page, product
 - docroot/modules/custom/shop_prices: Imports prices from the ERP. | core ^12 | tests: Kernel

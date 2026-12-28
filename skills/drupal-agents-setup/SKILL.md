@@ -48,13 +48,20 @@ Then ask the user, in one message, only what you could not find. Number the ques
 4. Which mistakes do new developers make here?
 5. What must an agent never do here?
 
-When nobody can answer now, continue with your guesses and mark each one "unconfirmed" in your report, not in the files.
+When nobody can answer now, for example in `claude -p` or `codex exec`, continue with your guesses. List each one as "unconfirmed" in your report, not in the files.
 
 ## 3. Write AGENTS.md
 
 Start from [assets/AGENTS-TEMPLATE.md](assets/AGENTS-TEMPLATE.md) and follow its SETUP comments. Remove whole sections that do not apply.
 
 When the project has an `AGENTS.md` already, edit it: keep its project rules, correct what is wrong, cut what the code shows. Show the user the list of removed lines.
+
+Write for everyone who clones the repository:
+
+- Leave out what belongs to one machine or one day: the local site URL, versions to the patch level, counts of config objects or old findings. Say how to get the value instead.
+- Leave out what comes from your user's personal instruction files. Other people do not have them.
+- Check each "all", "every", "none" and "ignored by Git" with a command, such as `grep -rL` or `git check-ignore`, before you write it. When there is an exception, name it.
+- Before you write that a test or command cannot run here, find the code that stops it and confirm that something calls that code.
 
 For Claude Code, add a `CLAUDE.md` with the single line `@AGENTS.md` when the project has no `CLAUDE.md`. Newer versions read `AGENTS.md` directly, older ones do not. When there is a `CLAUDE.md`, move its shared rules to `AGENTS.md` and import that file.
 
@@ -71,7 +78,7 @@ When the site does not run, say so, and leave this file out. An unchecked map is
 
 ## 5. Prove it
 
-1. Run every command in `AGENTS.md` once. Correct or delete each one that fails. For a test or lint command, old failures are fine; a missing tool or config is not.
+1. Run every command in `AGENTS.md` once, also `ddev start` and the cache rebuild, and note the exit code. A command that you did not run does not stay in the file. Correct or delete each one that fails. For a test or lint command, old failures are fine; a missing tool or config is not.
 2. Check for leftovers. This must print nothing:
 
    ```bash
@@ -79,8 +86,9 @@ When the site does not run, say so, and leave this file out. An unchecked map is
    ```
 
 3. Check the size: `wc -l AGENTS.md` shows 120 or less.
-4. Read each line again and ask what an agent would do wrong without it. Delete the line when you have no answer.
+4. Put back what the checks changed. Rebuild theme assets with the production command, and delete files you made in `/tmp` or the project. `git status --short` shows only your files and what was there before.
+5. Read each line again and ask what an agent would do wrong without it. Delete the line when you have no answer.
 
 ## 6. Report
 
-Say which commands you ran and their result, which facts are unconfirmed, and what you removed. Then name the other Drupal skills that are installed and when to use them. Commit only when the user asks.
+List each command from `AGENTS.md` with its exit code, which facts are unconfirmed, and what you removed. Then name the other Drupal skills that are installed and when to use them. Commit only when the user asks.

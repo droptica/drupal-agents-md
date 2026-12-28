@@ -224,10 +224,16 @@ $tree = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
 ), RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD);
 $extensions = [];
 foreach ($tree as $file) {
+  // Every extension declares a type. A config file such as
+  // core.base_field_override.block_content.BUNDLE.info.yml does not.
+  if (yaml_value($file->getPathname(), 'type') === '') {
+    continue;
+  }
   $dir = substr($file->getPath(), 2);
   $extensions[$file->getBasename('.info.yml')][] = $dir;
 }
 ksort($extensions);
+$in_git = git('rev-parse --is-inside-work-tree') === 'true';
 foreach ($extensions as $name => $dirs) {
   // The copy that Drupal runs comes first.
   usort($dirs, static function ($a, $b) use ($web) {
@@ -250,6 +256,9 @@ foreach ($extensions as $name => $dirs) {
   }
   if (git('check-ignore ' . escapeshellarg($info)) !== '') {
     $notes[] = 'THIS COPY IS IGNORED BY GIT';
+  }
+  elseif ($in_git && git('ls-files -- ' . escapeshellarg($info)) === '') {
+    $notes[] = 'THIS COPY IS NOT TRACKED BY GIT, and `git add -A` would add it';
   }
   foreach (array_slice($dirs, 1) as $copy) {
     $notes[] = "second copy in $copy";
