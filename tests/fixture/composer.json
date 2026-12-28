@@ -1,0 +1,8 @@
+{
+  "name": "example/shop",
+  "require": {"drupal/core-recommended": "^12", "drupal/token": "^1.15", "drush/drush": "^15"},
+  "extra": {
+    "drupal-scaffold": {"locations": {"web-root": "docroot/"}},
+    "patches": {"drupal/token": {"#1 Example": "patches/token.patch"}}
+  }
+}

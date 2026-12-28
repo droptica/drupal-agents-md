@@ -1,0 +1,4 @@
+name: shop
+type: drupal12
+docroot: docroot
+php_version: "8.5"
