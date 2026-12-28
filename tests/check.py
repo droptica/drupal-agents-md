@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the skills, the template and discover.php. Exit code 1 on a problem."""
+"""Checks the setup skill, the template and discover.php. Exit code 1 on a problem."""
 
 import pathlib
 import re
@@ -23,8 +23,9 @@ def lines(path):
 
 
 skills = sorted((ROOT / "skills").iterdir())
+check([skill.name for skill in skills] == ["drupal-agents-setup"],
+      "skills/ holds more than the setup skill. Other skills are out of scope, see AGENTS.md")
 readme = (ROOT / "README.md").read_text(encoding="utf-8")
-descriptions = 0
 for skill in skills:
     file = skill / "SKILL.md"
     if not file.is_file():
@@ -37,7 +38,6 @@ for skill in skills:
         continue
     fields = dict(re.findall(r"^([a-z-]+): (.+)$", match.group(1), re.M))
     description = fields.get("description", "")
-    descriptions += len(description)
     check(fields.get("name") == skill.name, f"{skill.name}: name differs from the directory")
     check(0 < len(description) <= 400, f"{skill.name}: description has {len(description)} characters, limit 400")
     check(": " not in description, f"{skill.name}: ': ' in the description breaks YAML")
@@ -93,5 +93,5 @@ for fact in (ROOT / "tests/fixture-multisite-expected.txt").read_text(encoding="
 
 for problem in problems:
     print(f"FAIL  {problem}")
-print(f"{len(skills)} skills, {descriptions} characters of descriptions, {len(problems)} problems")
+print(f"{len(problems)} problems")
 sys.exit(1 if problems else 0)

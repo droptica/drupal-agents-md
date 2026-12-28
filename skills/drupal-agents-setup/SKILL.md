@@ -93,4 +93,4 @@ When the site does not run, say so, and leave this file out. An unchecked map is
 
 ## 6. Report
 
-List each command from `AGENTS.md` with its exit code, which facts are unconfirmed, and what you removed. Then name the other Drupal skills that are installed and when to use them. Commit only when the user asks.
+List each command from `AGENTS.md` with its exit code, which facts are unconfirmed, and what you removed. Commit only when the user asks.
