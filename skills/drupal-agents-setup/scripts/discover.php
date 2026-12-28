@@ -324,8 +324,11 @@ if ($multisite) {
   // name usually comes just before its hosts.
   $guessed = [];
   $last = '';
-  preg_match_all('/([\'"])([^\'"]+)\1/', php_code("$web/sites/sites.php"), $matches);
-  foreach ($matches[2] as $string) {
+  foreach (token_get_all((string) file_get_contents("$web/sites/sites.php")) as $token) {
+    if (!is_array($token) || $token[0] !== T_CONSTANT_ENCAPSED_STRING) {
+      continue;
+    }
+    $string = substr($token[1], 1, -1);
     if (in_array($string, $site_dirs, TRUE)) {
       $last = $string;
     }

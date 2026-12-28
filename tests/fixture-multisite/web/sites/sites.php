@@ -2,6 +2,7 @@
 
 // $sites['old.example.com'] = 'old';
 $sites['shop.brands.ddev.site'] = 'shop';
+$host = $_SERVER['HTTP_HOST'] ?? '';
 $map = [
   'blog' => ['main' => 'blog.brands.ddev.site'],
 ];
